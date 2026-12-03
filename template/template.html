@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>סיכום חודשי – מחלקת תאו"ל</title>
+<style>
+@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(fonts/heebo-hebrew.woff2) format('woff2'); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(fonts/heebo-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+
+:root {
+  --navy: #12233D;
+  --navy-2: #1C3557;
+  --ink: #1E2633;
+  --muted: #5F6B7A;
+  --line: #E3E6EB;
+  --paper: #FFFFFF;
+  --soft: #F5F6F8;
+  --gold: #D4A84B;
+}
+@page { size: A4; margin: 12mm 0 14mm 0; }
+@page :first { margin-top: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: 'Heebo', 'Arial', sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 10.5pt;
+  line-height: 1.5;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+@media screen {
+  body { background: #D9DCE1; padding: 24px 0; }
+  .sheet { width: 210mm; margin: 0 auto; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.15); padding-bottom: 14mm; }
+}
+.wrap { padding: 0 14mm; }
+
+/* ---------- Masthead ---------- */
+.mast {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+  color: #fff; padding: 6mm 14mm 5mm;
+}
+.mast svg.pattern { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .09; }
+.mast-top { position: relative; display: flex; justify-content: space-between; align-items: center; font-size: 9.5pt; letter-spacing: .02em; color: #C9D3E2; }
+.mast-top .issue { border: 1px solid rgba(255,255,255,.35); border-radius: 20px; padding: 1px 12px; }
+.mast h1 { position: relative; margin: 2.5mm 0 0; font-size: 27pt; font-weight: 900; line-height: 1.05; letter-spacing: -.01em; }
+.mast h1 .dept { color: var(--gold); }
+.mast .month { position: relative; margin-top: 2mm; font-size: 15pt; font-weight: 300; color: #E6ECF4; }
+.mast .bar { position: relative; display: flex; gap: 0; margin-top: 4mm; height: 4px; border-radius: 2px; overflow: hidden; }
+.mast .bar span { flex: 1; }
+.sample-badge {
+  position: absolute; top: 6.5mm; left: 50%; z-index: 2;
+  background: #E5484D; color: #fff; font-weight: 700; font-size: 9pt;
+  padding: 3px 12px; border-radius: 4px; transform: translateX(-50%) rotate(-2deg);
+}
+
+/* ---------- KPI strip ---------- */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.5mm; margin: 5mm 0 0; }
+.kpi { background: var(--soft); border-radius: 3mm; padding: 3.5mm 4mm; border-top: 3px solid var(--c); }
+.kpi .v { font-size: 22pt; font-weight: 800; color: var(--c); line-height: 1.1; direction: ltr; text-align: right; }
+.kpi .l { font-size: 8.5pt; color: var(--muted); line-height: 1.3; margin-top: 1mm; }
+.kpi .b { font-size: 8pt; font-weight: 700; color: var(--ink); margin-bottom: 1mm; }
+
+/* ---------- Intro ---------- */
+.intro { margin-top: 4.5mm; display: grid; grid-template-columns: 1fr; position: relative; padding: 3.5mm 6mm; border-right: 4px solid var(--gold); background: #FBF8F1; border-radius: 0 0 0 3mm; }
+.intro h2 { margin: 0 0 1.5mm; font-size: 12pt; font-weight: 800; color: var(--navy); }
+.intro p { margin: 0; font-size: 10.5pt; }
+.intro .sig { margin-top: 2.5mm; font-size: 9.5pt; color: var(--muted); }
+.intro .sig b { color: var(--ink); }
+
+/* ---------- Section title ---------- */
+.sec-title { display: flex; align-items: center; gap: 3mm; margin: 4mm 0 2.5mm; font-size: 13pt; font-weight: 800; color: var(--navy); }
+.sec-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* ---------- Branch card ---------- */
+.branch { break-inside: avoid; page-break-inside: avoid; margin-bottom: 4.5mm; border: 1px solid var(--line); border-radius: 3mm; overflow: hidden; }
+.b-head { display: flex; align-items: center; gap: 3.5mm; padding: 3mm 5mm; background: var(--c); color: #fff; }
+.b-icon { width: 10mm; height: 10mm; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; flex: none; }
+.b-icon svg { width: 5.5mm; height: 5.5mm; }
+.b-name { font-size: 14pt; font-weight: 800; line-height: 1.1; }
+.b-headof { font-size: 8.5pt; opacity: .85; }
+.b-num { margin-right: auto; font-size: 22pt; font-weight: 900; opacity: .25; line-height: 1; }
+.b-body { display: block; }
+.b-main { padding: 3.5mm 5mm; }
+.headline { font-size: 11pt; font-weight: 700; color: var(--c); margin: 0 0 2.5mm; line-height: 1.4; }
+.headline::before { content: "בשורה התחתונה: "; font-weight: 800; color: var(--ink); }
+ul.points { list-style: none; margin: 0; padding: 0; }
+ul.points li { position: relative; padding-right: 5mm; margin-bottom: 1.4mm; }
+ul.points li::before { content: ""; position: absolute; right: 0; top: .62em; width: 2mm; height: 2mm; border-radius: 50%; background: var(--c); opacity: .85; }
+.b-side { background: var(--soft); padding: 4mm 4.5mm; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 3.5mm; }
+.metric .v { font-size: 24pt; font-weight: 900; color: var(--c); line-height: 1; direction: ltr; text-align: right; }
+.metric .l { font-size: 8.5pt; color: var(--muted); line-height: 1.3; margin-top: 1mm; }
+.side-h { font-size: 8.5pt; font-weight: 800; color: var(--ink); letter-spacing: .02em; margin-bottom: 1mm; }
+.next { margin-top: 2.5mm; padding: 2mm 3mm; background: var(--soft); border-radius: 2mm; font-size: 9.5pt; }
+.next b { color: var(--c); }
+
+/* ---------- Upcoming ---------- */
+.upcoming { break-inside: avoid; display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 3mm; }
+.ev { border: 1px solid var(--line); border-radius: 3mm; padding: 2.2mm 3mm; display: flex; gap: 3mm; align-items: center; }
+.ev .d { flex: none; background: var(--navy); color: #fff; font-weight: 800; font-size: 10pt; border-radius: 2mm; padding: 1.5mm 2mm; direction: ltr; }
+.ev .t { font-size: 9pt; line-height: 1.3; }
+
+.foot { break-inside: avoid; margin-top: 8mm; padding-top: 3mm; border-top: 2px solid var(--navy); display: flex; justify-content: space-between; font-size: 8.5pt; color: var(--muted); }
+.foot b { color: var(--navy); }
+.mast { height: 55mm; }
+.mast svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mast h1, .mast .month { text-shadow: 0 1px 6px rgba(0,0,0,.45); }
+.mast .bar { position: absolute !important; left: 0; right: 0; bottom: 0; margin: 0 !important; height: 3px !important; }
+.mast .hero { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.mast .hero-shade { position: absolute; inset: 0; background: linear-gradient(270deg, rgba(8,20,40,.82) 0%, rgba(8,20,40,.55) 38%, rgba(8,20,40,0) 70%), linear-gradient(0deg, rgba(8,20,40,.35), rgba(8,20,40,0) 40%); }
+.mast { background: radial-gradient(120% 140% at 100% 0%, #1F3F66 0%, #0B1B33 60%, #081428 100%) !important; }
+.mast .panels { position: absolute; top: 0; bottom: 0; left: 0; width: 60%; }
+.mast .panel { position: absolute; top: 0; bottom: 0; background-size: cover; background-position: center; }
+.mast .panels.n1 .panel { left: 0; width: 100%; clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); }
+.mast .panels.n2 .p0 { left: 0; width: 56%; clip-path: polygon(0 0, 100% 0, 80% 100%, 0 100%); background-position: center 45%; }
+.mast .panels.n2 .p1 { left: 46.5%; width: 53.5%; clip-path: polygon(19% 0, 100% 0, 79% 100%, 0 100%); background-position: 50% 60%; }
+.mast .panels-glow { position: absolute; top: 0; bottom: 0; left: 0; width: 60%; background: linear-gradient(0deg, rgba(8,20,40,.35), rgba(8,20,40,0) 45%); pointer-events: none; }
+.mast .panels::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; right: 0; background: linear-gradient(90deg, rgba(212,168,75,0) 0%, rgba(212,168,75,0) 100%); }
+</style>
+<script src="content.js"></script>
+<script src="masthead.js"></script>
+</head>
+<body>
+<div class="sheet" id="root"></div>
+
+<script>
+(function () {
+  const D = window.DATA;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const ICONS = {
+    truck: '<path d="M3 6h11v9H3z"/><path d="M14 9h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+    box: '<path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
+    shield: '<path d="M12 3 5 6v5.5c0 4.3 3 7.8 7 9.5 4-1.7 7-5.2 7-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
+    check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4"/><path d="m8.8 13 2.2 2.2 4.2-4.4"/>'
+  };
+  const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ICONS.check}</svg>`;
+
+  const pattern = `<svg class="pattern" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 14h28" stroke="#fff" stroke-width="1"/><circle cx="14" cy="14" r="2" fill="#fff"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>`;
+
+  const IMGS = D.heroImages || [];
+  const HERO = IMGS.length ? `<div class="panels n${IMGS.length}">${IMGS.map((u,i) => `<div class="panel p${i}" style="background-image:url('${u}')"></div>`).join('')}</div><div class="panels-glow"></div>` : (window.MAST_SVG || pattern);
+  let h = '';
+  h += `<header class="mast">${HERO}
+    ${D.sample ? '<div class="sample-badge">דוגמה – תוכן להמחשה בלבד</div>' : ''}
+    <div class="mast-top"><span>${esc(D.department)} · עדכון לארגון</span></div>
+    <h1>סיכום חודשי<br><span class="dept">${esc(D.department)}</span></h1>
+    <div class="month">${esc(D.month)}</div>
+    <div class="bar">${D.branches.map(b => `<span style="background:${b.color}"></span>`).join('')}</div>
+  </header>`;
+
+  h += '<div class="wrap">';
+
+  if (D.intro && D.intro.text) {
+    h += `<section class="intro">
+      <h2>${esc(D.intro.title)}</h2>
+      <p>${esc(D.intro.text)}</p>
+      ${(D.intro.signer||D.intro.role) ? `<div class="sig"><b>${esc(D.intro.signer)}</b>${D.intro.signer&&D.intro.role?' · ':''}${esc(D.intro.role)}</div>` : ''}
+    </section>`;
+  }
+
+  if (D.upcoming && D.upcoming.length) {
+    h += `<div style="break-inside:avoid"><div class="sec-title">במבט קדימה – אירועי החודש הבא</div>
+      <div class="upcoming" style="--n:${Math.min(D.upcoming.length, 4)}">${D.upcoming.map(e => `
+        <div class="ev"><div class="d">${esc(e.date)}</div><div class="t">${esc(e.text)}</div></div>`).join('')}</div></div>`;
+  }
+
+  h += `<div class="sec-title">עיקרי הדברים לפי ענף</div>`;
+
+  D.branches.forEach((b, i) => {
+    h += `<article class="branch" style="--c:${b.color}">
+      <div class="b-head">
+        <div class="b-icon">${icon(b.icon)}</div>
+        <div class="b-name">${esc(b.name)}</div>
+        <div class="b-num">0${i + 1}</div>
+      </div>
+      <div class="b-body">
+        <div class="b-main">
+          ${b.headline ? `<p class="headline">${esc(b.headline)}</p>` : ''}
+          <ul class="points">${(b.points || []).map(p => `<li>${esc(p)}</li>`).join('')}</ul>
+          ${(b.next && b.next.length) ? `<div class="next"><b>בחודש הבא:</b> ${b.next.map(esc).join(' · ')}</div>` : ''}
+        </div>
+      </div>
+    </article>`;
+  });
+
+  h += `<div class="foot"><span>${esc(D.footer)}</span><span><b>${esc(D.department)}</b> · ${esc(D.month)}</span></div>`;
+  h += '</div>';
+
+  document.getElementById('root').innerHTML = h;
+  document.title = `סיכום חודשי – ${D.department} – ${D.month}`;
+})();
+</script>
+</body>
+</html>

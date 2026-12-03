@@ -1,0 +1,27 @@
+// בונה את "עורך דוח חודשי.html" – קובץ HTML יחיד שעובד בלי שרת ובלי אינטרנט.
+// להריץ מחדש אחרי שינוי בעיצוב (template/) או בתמונות:  node app/build-standalone.js
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..'), T = p => path.join(ROOT, 'template', p);
+const b64 = (file, mime) => `data:${mime};base64,` + fs.readFileSync(file).toString('base64');
+
+const fonts = { hebrew: b64(T('fonts/heebo-hebrew.woff2'), 'font/woff2'), latin: b64(T('fonts/heebo-latin.woff2'), 'font/woff2') };
+const images = {};
+for (const f of ['saar6.jpg', 'submarine.jpg']) images['images/' + f] = b64(T('images/' + f), 'image/jpeg');
+
+// page numbers for the two-page version (browser print has no footer template)
+const pageNums = '@page { @bottom-center { content: counter(pages) " / " counter(page); font-family: Arial; font-size: 8px; color: #8A94A3; } }\n</style>';
+const templates = {
+  one: fs.readFileSync(T('template-onepage.html'), 'utf8'),
+  two: fs.readFileSync(T('template.html'), 'utf8').replace('</style>', pageNums),
+};
+const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'sample-content.json'), 'utf8'));
+
+const assets = 'const ASSETS = ' + JSON.stringify({ fonts, images, templates, sample }).replace(/</g, '\\u003c') + ';';
+const fontFace = `@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(${fonts.hebrew}) format('woff2'); unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+FB1D-FB4F; }
+@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(${fonts.latin}) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }`;
+
+const out = fs.readFileSync(path.join(__dirname, 'standalone-src.html'), 'utf8')
+  .replace('/*__FONTFACE__*/', () => fontFace).replace('/*__ASSETS__*/', () => assets);
+const dest = path.join(ROOT, 'עורך דוח חודשי.html');
+fs.writeFileSync(dest, out, 'utf8');
+console.log('נבנה:', dest, Math.round(out.length / 1024) + 'KB');

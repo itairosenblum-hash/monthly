@@ -1,0 +1,9 @@
+# תוכן חודשי ותוצרים – נשארים רק במחשב
+data/
+archive/
+PDF/
+*.pdf
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
