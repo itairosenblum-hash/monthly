@@ -38,9 +38,32 @@ function findBrowser() {
   };
 
   for (const [name, size] of Object.entries(PNG)) fs.writeFileSync(path.join(DIR, name), await shot(size));
-  const imgs = []; for (const size of ICO) imgs.push({ size, png: await shot(size) });
+  // raw RGBA pixels, drawn by the browser on a canvas
+  const rgba = async size => {
+    const r = await cmd('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => {
+      const img = new Image(); img.src = 'data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}'; await img.decode();
+      const c = document.createElement('canvas'); c.width = c.height = ${size}; const x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, ${size}, ${size});
+      const d = x.getImageData(0, 0, ${size}, ${size}).data; let s = ''; for (let i = 0; i < d.length; i++) s += String.fromCharCode(d[i]); return btoa(s);
+    })()` }, s);
+    return Buffer.from(r.result.value, 'base64');
+  };
+  // classic 32-bit DIB entry (what Explorer reliably shows for small sizes)
+  const dib = (size, px) => {
+    const hdr = Buffer.alloc(40); hdr.writeUInt32LE(40, 0); hdr.writeInt32LE(size, 4); hdr.writeInt32LE(size * 2, 8);
+    hdr.writeUInt16LE(1, 12); hdr.writeUInt16LE(32, 14); hdr.writeUInt32LE(size * size * 4, 20);
+    const bits = Buffer.alloc(size * size * 4);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const si = (y * size + x) * 4, di = ((size - 1 - y) * size + x) * 4;
+      bits[di] = px[si + 2]; bits[di + 1] = px[si + 1]; bits[di + 2] = px[si]; bits[di + 3] = px[si + 3];
+    }
+    const mask = Buffer.alloc(Math.ceil(size / 32) * 4 * size);
+    return Buffer.concat([hdr, bits, mask]);
+  };
+  const imgs = [];
+  for (const size of ICO) imgs.push({ size, png: size >= 256 ? await shot(size) : dib(size, await rgba(size)) });
 
-  // ICO container with PNG-compressed entries (Windows Vista and later)
+  // ICO container: BMP entries for 16–128, PNG for 256
   const head = Buffer.alloc(6 + 16 * imgs.length);
   head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(imgs.length, 4);
   let off = head.length;
