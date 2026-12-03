@@ -24,4 +24,5 @@ const out = fs.readFileSync(path.join(__dirname, 'standalone-src.html'), 'utf8')
   .replace('/*__FONTFACE__*/', () => fontFace).replace('/*__ASSETS__*/', () => assets);
 const dest = path.join(ROOT, 'עורך דוח חודשי.html');
 fs.writeFileSync(dest, out, 'utf8');
+fs.writeFileSync(path.join(ROOT, 'index.html'), out, 'utf8'); // same editor, served by GitHub Pages at the site root
 console.log('נבנה:', dest, Math.round(out.length / 1024) + 'KB');
