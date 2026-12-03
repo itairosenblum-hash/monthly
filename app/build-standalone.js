@@ -21,7 +21,7 @@ const fontFace = `@font-face { font-family: 'Heebo'; font-weight: 100 900; src: 
 @font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(${fonts.latin}) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }`;
 
 const out = fs.readFileSync(path.join(__dirname, 'standalone-src.html'), 'utf8')
-  .replace('/*__FONTFACE__*/', () => fontFace).replace('/*__ASSETS__*/', () => assets);
+  .replace('__ICON__', () => b64(path.join(ROOT, 'icons', 'icon.svg'), 'image/svg+xml')).replace('/*__FONTFACE__*/', () => fontFace).replace('/*__ASSETS__*/', () => assets);
 const dest = path.join(ROOT, 'עורך דוח חודשי.html');
 fs.writeFileSync(dest, out, 'utf8');
 fs.writeFileSync(path.join(ROOT, 'index.html'), out, 'utf8'); // same editor, served by GitHub Pages at the site root
