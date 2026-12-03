@@ -76,7 +76,9 @@ dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
   <button class="btn ghost" id="exportBtn" title="שמירת התוכן לקובץ, כדי לפתוח אותו שוב בחודש הבא">💾 שמירה לקובץ</button>
   <label class="btn ghost" title="טעינת תוכן מקובץ שנשמר קודם">📂 טעינה מקובץ<input type="file" id="importFile" accept=".json" hidden></label>
   <button class="btn ghost" id="resetBtn" title="חזרה לתוכן הדוגמה">איפוס</button>
-  <button class="btn gold" id="printBtn">🖨 שמירה כ-PDF</button>
+  <button class="btn ghost" id="printBtn" title="הדפסה, או שמירה כ-PDF דרך חלון ההדפסה (טקסט שניתן לסמן)">🖨 הדפסה</button>
+  <button class="btn" id="jpgBtn" title="הורדת הגרסה שבתצוגה כתמונה (קובץ לכל עמוד)">⬇ JPG</button>
+  <button class="btn gold" id="pdfBtn" title="הורדת הגרסה שבתצוגה כקובץ PDF">⬇ PDF</button>
 </header>
 <main>
   <div class="form" id="form"></div>
@@ -293,6 +295,110 @@ function doPrint() {
 }
 $('#printBtn').onclick = () => store.get(LS_HELP) ? doPrint() : printHelp.showModal();
 $('#goPrint').onclick = doPrint;
+
+// ---------- direct download as JPG / PDF (all in the browser) ----------
+const MM = 96 / 25.4, PAGE_W = 210 * MM, PAGE_H = 297 * MM, SCALE = 2;
+
+// draw the preview document into a canvas: the browser renders it inside an SVG <foreignObject>
+async function snapshot() {
+  const doc = pv.contentDocument;
+  await doc.fonts.ready;
+  const sheet = doc.getElementById('root');
+  const clone = doc.documentElement.cloneNode(true);
+  clone.querySelectorAll('script').forEach(s => s.remove());
+  const fix = doc.createElement('style');
+  fix.textContent = `html,body{margin:0!important;padding:0!important;background:#fff!important;width:${PAGE_W}px}
+    #root{margin:0!important;box-shadow:none!important;padding-bottom:0!important}`;
+  clone.querySelector('head').appendChild(fix);
+  const h = Math.ceil(view === 'one' ? PAGE_H : sheet.offsetHeight - 14 * MM);
+  const xhtml = new XMLSerializer().serializeToString(clone);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${PAGE_W}" height="${h}"><foreignObject x="0" y="0" width="100%" height="100%">${xhtml}</foreignObject></svg>`;
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  await new Promise(r => setTimeout(r, 150)); // let embedded images/fonts settle
+  const c = document.createElement('canvas');
+  c.width = Math.round(PAGE_W * SCALE); c.height = Math.round(h * SCALE);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  // block positions, so the two-page version is cut between sections, never through a card
+  const top = sheet.getBoundingClientRect().top;
+  const blocks = [...sheet.querySelectorAll(':scope > header, .wrap > *')].map(el => { const r = el.getBoundingClientRect(); return { t: r.top - top, b: r.bottom - top }; });
+  return { canvas: c, h, blocks };
+}
+
+// split into A4 pages: same margins as the printed version (page 1 from the top, later pages 12mm top, 14mm bottom)
+function paginate({ canvas, h, blocks }) {
+  if (view === 'one') return [canvas];
+  const pages = [];
+  let y = 0;
+  while (y < h - 2) {
+    const first = !pages.length, room = PAGE_H - (first ? 0 : 12 * MM) - 14 * MM;
+    let cut = y + room;
+    if (cut < h) {
+      const fits = blocks.filter(b => b.t >= y - 1 && b.b <= y + room);
+      const last = fits.length ? Math.max(...fits.map(b => b.b)) : 0;
+      if (last > y + 20) { const next = blocks.find(b => b.t >= last - 1); cut = next ? Math.min(next.t, y + room) : last; }
+    } else cut = h;
+    pages.push({ y, cut, first });
+    y = cut;
+  }
+  return pages.map((p, i) => {
+    const c = document.createElement('canvas'); c.width = Math.round(PAGE_W * SCALE); c.height = Math.round(PAGE_H * SCALE);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    const dy = p.first ? 0 : 12 * MM, sh = (p.cut - p.y) * SCALE;
+    ctx.drawImage(canvas, 0, p.y * SCALE, c.width, sh, 0, dy * SCALE, c.width, sh);
+    ctx.fillStyle = '#8A94A3'; ctx.font = `${8 * SCALE}px Arial`; ctx.textAlign = 'center'; ctx.direction = 'ltr';
+    ctx.fillText(`${i + 1} / ${pages.length}`, c.width / 2, (PAGE_H - 7 * MM) * SCALE);
+    return c;
+  });
+}
+
+const jpegBytes = c => { const s = atob(c.toDataURL('image/jpeg', 0.9).split(',')[1]); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+
+// minimal PDF: one full-page JPEG per A4 page
+function buildPdf(canvases) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
+  const n = canvases.length, W = 595.28, H = 841.89;
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => put(`<< /Type /Pages /Count ${n} /Kids [${canvases.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`));
+  canvases.forEach((c, i) => {
+    const p = 3 + i * 3, jpg = jpegBytes(c), content = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(p, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`));
+    obj(p + 1, () => put(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+    obj(p + 2, () => { put(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); put(jpg); put('\nendstream'); });
+  });
+  const xref = len, total = 3 + n * 3;
+  put(`xref\n0 ${total}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+  put(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function exportAs(kind, btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = 'מכין…';
+  try {
+    if (renderTimer) { renderPreview(); await new Promise(r => setTimeout(r, 900)); }
+    const pages = paginate(await snapshot());
+    const base = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : ''}`);
+    if (kind === 'pdf') download(buildPdf(pages), base + '.pdf');
+    else for (let i = 0; i < pages.length; i++) {
+      const blob = await new Promise(r => pages[i].toBlob(r, 'image/jpeg', 0.92));
+      download(blob, base + (pages.length > 1 ? ` - עמוד ${i + 1}` : '') + '.jpg');
+      await new Promise(r => setTimeout(r, 400));
+    }
+    toast(`✓ ${kind.toUpperCase()} ירד לתיקיית ההורדות` + (pages.length > 1 ? ` (${pages.length} עמודים)` : ''));
+  } catch (e) { console.error(e); toast('ההורדה נכשלה. אפשר להשתמש ב"הדפסה" ← שמירה כ-PDF.', true, 7000); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+$('#pdfBtn').onclick = e => exportAs('pdf', e.currentTarget);
+$('#jpgBtn').onclick = e => exportAs('jpg', e.currentTarget);
 
 // ---------- export / import ----------
 $('#exportBtn').onclick = () => {
