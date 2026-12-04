@@ -138,6 +138,17 @@ dialog h3 { margin: 0 0 10px; color: var(--navy); }
 dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
 .actions { display: flex; gap: 8px; align-items: center; }
 .tabs, .m-only, .sheet-h, .backdrop { display: none; }
+.grp { position: relative; }
+.grp .menu { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 240px; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 6px; flex-direction: column; gap: 2px; }
+.grp.open .menu { display: flex; }
+.grp .menu .btn, .grp .menu .btn.ghost { background: none; border: 0; color: var(--navy); text-align: right; padding: 9px 12px; border-radius: 8px; font-weight: 600; display: flex; align-items: center; gap: 8px; width: 100%; }
+.grp .menu .btn:hover { background: #eef0f3; }
+.grp .menu .viewas { display: flex; white-space: nowrap; padding: 6px 10px 8px; color: var(--navy); border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.grp .menu .viewas select { flex: 1; max-width: none; }
+.who-m { font-size: 12px; color: var(--muted); padding: 6px 12px; direction: ltr; text-align: right; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.nbadge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #D93025; color: #fff; font-size: 12px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px #fff; }
+#menuBtn .nbadge { position: absolute; top: -6px; left: -6px; }
+#usersBtn .nbadge { margin-inline-start: auto; }
 .pill.prep { background: #E4EEFB; color: #1D4F91; }
 .pill.ready { background: #E9E4FB; color: #4F3AA5; }
 .rp-cur { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; background: var(--soft); }
@@ -198,6 +209,12 @@ fieldset.locked:disabled { opacity: .6; }
   .actions .btn, .actions .btn.ghost { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 14px; font-size: 15px;
     background: var(--soft); color: var(--navy); border: 1px solid var(--line); text-align: right; }
   .actions .btn.gold { background: var(--gold); border-color: var(--gold); color: #1b1405; }
+  .actions { max-height: 85vh; overflow-y: auto; }
+  .grp .gbtn { display: none !important; }
+  .grp .menu { display: flex; position: static; box-shadow: none; padding: 0; min-width: 0; background: none; gap: 8px; }
+  .grp .menu::before { content: attr(data-title); font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 4px; }
+  .grp .menu .btn, .grp .menu .btn.ghost { background: var(--soft); border: 1px solid var(--line); padding: 13px 14px; font-size: 15px; }
+  .grp .menu .viewas { border: 0; padding: 0; margin: 0; }
   main { position: relative; }
   .form { width: 100%; min-width: 0; padding: 12px 10px calc(80px + env(safe-area-inset-bottom)); }
   .preview { display: none; border: 0; }
@@ -227,20 +244,29 @@ fieldset.locked:disabled { opacity: .6; }
   <span class="spacer"></span>
   <button class="btn m-only" id="jpgQuick">⬇ JPG</button>
   <button class="btn gold m-only" id="pdfQuick">⬇ PDF</button>
-  <button class="btn ghost m-only" id="menuBtn" aria-label="תפריט">☰</button>
+  <button class="btn ghost m-only" id="menuBtn" aria-label="תפריט" style="position:relative">☰<span class="nbadge" id="menuBadge" style="display:none"></span></button>
   <div class="backdrop" id="backdrop"></div>
   <div class="actions" id="actions">
   <div class="sheet-h">פעולות</div>
-  <label class="viewas" id="viewAsWrap" style="display:none">👁️ הצג כ:<select id="viewAs"></select></label>
-  <button class="btn ghost" id="distBtn" title="שליחת קובץ ה-PDF של הדוח ב-WhatsApp">📤 הפצת הדוח ב-WhatsApp</button>
-  <button class="btn ghost" id="askBtn" title="בקשה ב-WhatsApp למלא את הדוח של חודש מסוים">📝 בקשת מילוי ב-WhatsApp</button>
-  <button class="btn ghost" id="shareBtn" title="שיתוף האתר ב-WhatsApp עם הסבר איך ממלאים">📣 שיתוף האפליקציה</button>
-  <button class="btn ghost" id="setBtn" title="שמות ענפים, סמלים, צבעים וחתימה">⚙ הגדרות</button>
-  <button class="btn ghost" id="usersBtn" style="display:none" title="אישור בקשות והרשאות">👥 ניהול משתמשים <span class="pill pend" id="usersBadge" style="display:none"></span></button>
-  <button class="btn ghost" id="resetBtn" title="ניקוי הטופס לחודש חדש">🧹 טופס חדש</button>
-  <button class="btn ghost" id="printBtn" title="הדפסה, או שמירה כ-PDF דרך חלון ההדפסה (טקסט שניתן לסמן)">🖨 הדפסה</button>
+  <div class="grp" id="shareGrp"><button class="btn ghost gbtn">📤 שיתוף ▾</button><div class="menu" data-title="שיתוף ב-WhatsApp">
+    <button class="btn ghost" id="distBtn" title="שליחת קובץ ה-PDF של הדוח ב-WhatsApp">📤 הפצת הדוח ב-WhatsApp</button>
+    <button class="btn ghost" id="askBtn" title="בקשה ב-WhatsApp למלא את הדוח של חודש מסוים">📝 בקשת מילוי לחודש</button>
+    <button class="btn ghost" id="shareBtn" title="שיתוף האתר ב-WhatsApp עם הסבר איך ממלאים">📣 שיתוף האפליקציה</button>
+  </div></div>
+  <div class="grp" id="adminGrp"><button class="btn ghost gbtn">⚙ ניהול <span class="nbadge" id="adminBadge" style="display:none"></span> ▾</button><div class="menu" data-title="ניהול">
+    <label class="viewas" id="viewAsWrap" style="display:none">👁️ הצג כ:<select id="viewAs"></select></label>
+    <button class="btn ghost" id="usersBtn" style="display:none" title="אישור בקשות והרשאות">👥 ניהול משתמשים <span class="nbadge" id="usersBadge" style="display:none"></span></button>
+    <button class="btn ghost" id="setBtn" title="שמות ענפים, סמלים, צבעים וחתימה">⚙ הגדרות הדוח</button>
+  </div></div>
+  <div class="grp" id="moreGrp"><button class="btn ghost gbtn" title="עוד">⋯</button><div class="menu" data-title="עוד">
+    <button class="btn ghost" id="printBtn" title="הדפסה, או שמירה כ-PDF דרך חלון ההדפסה (טקסט שניתן לסמן)">🖨 הדפסה</button>
+    <button class="btn ghost" id="resetBtn" title="ניקוי הטופס לחודש חדש">🧹 טופס חדש</button>
+  </div></div>
+  <div class="grp" id="userGrp" style="display:none"><button class="btn ghost gbtn" id="userBtn" title="החשבון שלי">👤 ▾</button><div class="menu" data-title="החשבון שלי">
+    <div class="who-m" id="whoMail"></div>
+    <button class="btn ghost" id="logoutBtn" title="התנתקות מחשבון Google">🚪 התנתקות</button>
+  </div></div>
   <button class="btn" id="jpgBtn" title="הורדת הגרסה שבתצוגה כתמונה (קובץ לכל עמוד)">⬇ JPG</button>
-  <button class="btn ghost" id="logoutBtn" style="display:none" title="התנתקות מחשבון Google">🚪 התנתקות</button>
   <button class="btn gold" id="pdfBtn" title="הורדת הגרסה שבתצוגה כקובץ PDF">⬇ PDF</button>
   </div>
 </header>
@@ -871,6 +897,21 @@ $('#askSend').onclick = () => {
 
 // phone: menu sheet
 const menu = open => document.body.classList.toggle('menu-open', open);
+// desktop: grouped dropdown menus
+document.querySelectorAll('.grp .gbtn').forEach(b => b.onclick = e => {
+  e.stopPropagation(); const g = b.closest('.grp'), was = g.classList.contains('open');
+  document.querySelectorAll('.grp.open').forEach(x => x.classList.remove('open')); g.classList.toggle('open', !was);
+});
+document.addEventListener('click', e => { if (!e.target.closest('.grp .menu select, .grp .viewas')) document.querySelectorAll('.grp.open').forEach(x => x.classList.remove('open')); });
+function refreshGroups() {
+  const vis = el => el && el.style.display !== 'none';
+  $('#adminGrp').style.display = ['#viewAsWrap', '#usersBtn', '#setBtn'].some(id => vis($(id))) ? '' : 'none';
+  const pend = $('#usersBadge').style.display === 'none' ? '' : $('#usersBadge').textContent;
+  ['#adminBadge', '#menuBadge'].forEach(id => { $(id).textContent = pend; $(id).style.display = pend ? '' : 'none'; });
+  $('#usersBtn').title = pend ? pend + ' בקשות ממתינות לאישור' : 'אישור בקשות והרשאות';
+  $('#userGrp').style.display = vis($('#logoutBtn')) && cloud.user ? '' : 'none';
+  if (cloud.user) $('#whoMail').textContent = cloud.user.email;
+}
 $('#menuBtn').onclick = () => menu(true);
 $('#backdrop').onclick = () => menu(false);
 $('#actions').addEventListener('click', e => { if (e.target.closest('button, label')) setTimeout(() => menu(false), 50); });
@@ -901,7 +942,7 @@ function fillBranches(r) {
   return r;
 }
 function start() {
-  load(); renderForm(); renderPreview();
+  load(); renderForm(); renderPreview(); refreshUsers();
   $('#status').textContent = store.get(LS_DATA) ? '✓ נטען מהשמירה האחרונה' : '';
 }
 
@@ -1096,6 +1137,7 @@ function refreshUsers() {
   b.textContent = pend; b.style.display = pend ? '' : 'none';
   $('#usersBtn').style.display = perm.admin && cloud.on ? '' : 'none';
   if (usersDlg.open) $('#usersBody').innerHTML = usersCard();
+  refreshGroups();
 }
 async function openUsers() { $('#usersBody').innerHTML = usersCard(); usersDlg.showModal(); try { await loadUsers(); refreshUsers(); } catch (e) {} }
 $('#usersBtn').onclick = openUsers;
@@ -1200,7 +1242,7 @@ async function cloudInit() {
     if (!started) { start(); started = true; }
     try { await cloudSync(); } catch (e) { console.warn(e); toast('אין חיבור לענן, עובדים על העותק שבמכשיר', true); }
     document.body.classList.remove('gated');
-    $('#logoutBtn').style.display = ''; $('#logoutBtn').title = 'מחובר בתור ' + user.email;
+    $('#logoutBtn').style.display = ''; $('#logoutBtn').title = 'מחובר בתור ' + user.email; refreshGroups();
     $('#status').textContent = '✓ מחובר: ' + (p.name || user.email);
     applyUrlMonth();
     const pend = perm.admin ? cloud.users.filter(u => u.status === 'pending').length : 0;
