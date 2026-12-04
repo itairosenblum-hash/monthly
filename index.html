@@ -302,7 +302,7 @@ const FIREBASE = { apiKey: "AIzaSyCNn9gCpHlBrPBMJFAW_LExCmRAOqCZKxM", authDomain
 const FB_VER = '13.4.0';
 // email to the admin when someone asks for access: a small Google Apps Script web app (notify/apps-script.gs)
 // sends it from the admin's own Gmail to themselves. null = no email.
-const NOTIFY_URL = null;
+const NOTIFY_URL = 'https://script.google.com/macros/s/AKfycbwGkPCjSdYZpAvS-jBKhH4VAQRdfX5pXYmZKFgZH9Dl3Y780BlBrDgpYVtcJEdIyCCo/exec';
 function notifyAdmin(d) {
   if (!NOTIFY_URL) return;
   const role = d.role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + (branchNames()[d.branch] || '');
