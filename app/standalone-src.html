@@ -99,6 +99,22 @@ body.gated > header, body.gated > main, body.gated > nav { visibility: hidden; }
 .gate .reg input, .gate .reg select { font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; }
 .gate .row2 { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 section.ro { background: #f6f7f9; }
+/* settings dialog */
+#setDlg { padding: 0; width: 560px; max-width: 94vw; max-height: 88vh; }
+#setDlg[open] { display: flex; flex-direction: column; }
+#setDlg .dh { padding: 16px 20px 6px; } #setDlg .dh h3 { margin: 0; }
+#setDlg .db { padding: 6px 20px 12px; overflow-y: auto; flex: 1; }
+#setDlg .df { padding: 12px 20px; border-top: 1px solid #e6e8ec; display: flex; gap: 8px; background: #fff; }
+#setDlg .df .btn.gold { flex: 1; justify-content: center; font-size: 16px; padding: 10px; }
+.set-sec { font-weight: 700; color: var(--navy); margin: 12px 0 8px; font-size: 14px; }
+.set-b { border: 1px solid #e3e6eb; border-inline-start: 6px solid var(--c); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; display: grid; gap: 8px; }
+.set-b .top { display: flex; align-items: center; gap: 10px; }
+.set-b .ico { width: 38px; height: 38px; border-radius: 10px; background: var(--c); display: grid; place-items: center; font-size: 20px; flex: none; }
+.set-b input[type=text], .set-f input { flex: 1; min-width: 0; font: inherit; font-weight: 600; padding: 8px 10px; border: 1px solid #cfd4dc; border-radius: 8px; width: 100%; box-sizing: border-box; }
+.set-b .opts { display: flex; gap: 8px; align-items: center; }
+.set-b select { flex: 1; font: inherit; padding: 7px 8px; border: 1px solid #cfd4dc; border-radius: 8px; background: #fff; }
+.set-b input[type=color] { width: 54px; height: 38px; padding: 2px; border: 1px solid #cfd4dc; border-radius: 8px; background: #fff; flex: none; }
+.set-f { display: grid; gap: 4px; margin-bottom: 10px; font-size: 13px; font-weight: 600; color: #444; }
 section.ro h2::after { content: 'צפייה בלבד'; font-size: 12px; font-weight: 600; color: #777; background: #e6e8ec; border-radius: 20px; padding: 2px 10px; margin-inline-start: auto; }
 section.mine { box-shadow: 0 0 0 2px var(--gold); }
 .users .u-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 8px 0; border-top: 1px solid #eee; }
@@ -229,10 +245,10 @@ fieldset.locked:disabled { opacity: .6; }
   <div id="usersBody"></div>
   <div style="margin-top:12px"><button class="btn small" onclick="usersDlg.close()">סגירה</button></div>
 </dialog>
-<dialog id="setDlg" style="max-width:min(640px,94vw);width:640px">
-  <h3>⚙ הגדרות הדוח</h3>
-  <div id="setBody"></div>
-  <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" id="setSave">שמירה</button><button class="btn small" onclick="setDlg.close()">ביטול</button></div>
+<dialog id="setDlg">
+  <div class="dh"><h3>⚙ הגדרות הדוח</h3></div>
+  <div class="db" id="setBody"></div>
+  <div class="df"><button class="btn gold" id="setSave">✓ שמירה</button><button class="btn" onclick="setDlg.close()">ביטול</button></div>
 </dialog>
 <dialog id="printHelp">
   <h3>שמירה כ-PDF</h3>
@@ -900,15 +916,19 @@ function usersCard() {
 // ---------- admin settings ----------
 function openSettings() {
   const S = SETTINGS;
-  $('#setBody').innerHTML = `<div class="hint" style="margin-bottom:8px">ענפים (השם, הסמל והצבע מופיעים בכל הדוחות)</div>
-    ${S.branches.map((b, i) => `<div class="row" style="align-items:end;margin-bottom:8px">
-      <label class="f" style="flex:2"><span>שם הענף</span><input type="text" data-sb="${i}.name" value="${esc(b.name)}"></label>
-      <label class="f"><span>סמל</span><select class="in" data-sb="${i}.icon">${Object.entries(ICONS).map(([k, l]) => `<option value="${k}" ${b.icon === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="f" style="flex:0 0 70px"><span>צבע</span><input type="color" data-sb="${i}.color" value="${esc(b.color)}"></label></div>`).join('')}
-    <div class="hint" style="margin:12px 0 8px">דבר ראש המחלקה</div>
-    <div class="row"><label class="f"><span>כותרת</span><input type="text" id="setTitle" value="${esc(S.introTitle)}"></label>
-      <label class="f"><span>חתימה (שם) – אופציונלי</span><input type="text" id="setSigner" value="${esc(S.signer)}"></label></div>
+  const EMO = { box: '📦', truck: '🚚', shield: '🛡️', check: '📋' };
+  $('#setBody').innerHTML = `<div class="set-sec">ענפים <span class="hint">– השם, הסמל והצבע מופיעים בכל הדוחות</span></div>
+    ${S.branches.map((b, i) => `<div class="set-b" style="--c:${esc(b.color)}" data-row="${i}">
+      <div class="top"><span class="ico">${EMO[b.icon] || ''}</span><input type="text" data-sb="${i}.name" value="${esc(b.name)}" aria-label="שם הענף"></div>
+      <div class="opts"><select data-sb="${i}.icon" aria-label="סמל">${Object.entries(ICONS).map(([k, l]) => `<option value="${k}" ${b.icon === k ? 'selected' : ''}>${EMO[k]} ${l}</option>`).join('')}</select>
+        <input type="color" data-sb="${i}.color" value="${esc(b.color)}" aria-label="צבע"></div></div>`).join('')}
+    <div class="set-sec">דבר ראש המחלקה</div>
+    <label class="set-f">כותרת<input type="text" id="setTitle" value="${esc(S.introTitle)}"></label>
+    <label class="set-f">חתימה (שם) – לא חובה<input type="text" id="setSigner" value="${esc(S.signer)}" placeholder="למשל: אל"ם ישראל ישראלי"></label>
     <div class="hint">התפקיד בחתימה קבוע: ${esc(ROLE)}. שם המחלקה קבוע: ${esc(DEPARTMENT)}.</div>`;
+  $('#setBody').oninput = e => { const row = e.target.closest('[data-row]'); if (!row) return;
+    const i = row.dataset.row; row.style.setProperty('--c', row.querySelector('[type=color]').value);
+    row.querySelector('.ico').textContent = EMO[row.querySelector('select').value] || ''; };
   setDlg.showModal();
 }
 $('#setBtn').onclick = openSettings;
