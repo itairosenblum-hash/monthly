@@ -187,6 +187,7 @@ fieldset.locked:disabled { opacity: .6; }
   <button class="btn ghost" id="distBtn" title="שליחת קובץ ה-PDF של הדוח ב-WhatsApp">📤 הפצת הדוח ב-WhatsApp</button>
   <button class="btn ghost" id="askBtn" title="בקשה ב-WhatsApp למלא את הדוח של חודש מסוים">📝 בקשת מילוי ב-WhatsApp</button>
   <button class="btn ghost" id="shareBtn" title="שיתוף האתר ב-WhatsApp עם הסבר איך ממלאים">📣 שיתוף האפליקציה</button>
+  <button class="btn ghost" id="setBtn" title="שמות ענפים, סמלים, צבעים וחתימה">⚙ הגדרות</button>
   <button class="btn ghost" id="usersBtn" style="display:none" title="אישור בקשות והרשאות">👥 ניהול משתמשים <span class="pill pend" id="usersBadge" style="display:none"></span></button>
   <button class="btn ghost" id="resetBtn" title="ניקוי הטופס לחודש חדש">🧹 טופס חדש</button>
   <button class="btn ghost" id="printBtn" title="הדפסה, או שמירה כ-PDF דרך חלון ההדפסה (טקסט שניתן לסמן)">🖨 הדפסה</button>
@@ -228,6 +229,11 @@ fieldset.locked:disabled { opacity: .6; }
   <div id="usersBody"></div>
   <div style="margin-top:12px"><button class="btn small" onclick="usersDlg.close()">סגירה</button></div>
 </dialog>
+<dialog id="setDlg" style="max-width:min(640px,94vw);width:640px">
+  <h3>⚙ הגדרות הדוח</h3>
+  <div id="setBody"></div>
+  <div style="display:flex;gap:8px;margin-top:14px"><button class="btn gold" id="setSave">שמירה</button><button class="btn small" onclick="setDlg.close()">ביטול</button></div>
+</dialog>
 <dialog id="printHelp">
   <h3>שמירה כ-PDF</h3>
   <p style="margin:0 0 8px">בחלון ההדפסה שייפתח:</p>
@@ -254,8 +260,13 @@ const ROLES = { ramach: 'רמ"ח – עורך את כל הדוח', raan: 'רע"�
 let perm = { admin: false, role: null, branch: null };
 const canAll = () => !cloud.on || perm.admin || perm.role === 'ramach';
 const canPart = k => canAll() || k === 'b' + perm.branch;
-const branchNames = () => ASSETS.sample.branches.map(b => b.name);
+const branchNames = () => SETTINGS.branches.map(b => b.name);
+const canSettings = () => !cloud.on || perm.admin;
 const cloud = { users: [], remote: new Set(), on: false, db: null, fs: null, auth: null, mod: null, user: null, timers: {} };
+// report-wide settings that only the admin changes: branch names/icons/colors, intro heading and signature
+const LS_SETTINGS = 'taol-monthly-settings', DEPARTMENT = 'מחלקת תאו"ל';
+const defaultSettings = () => ({ introTitle: 'דבר ראש המחלקה', signer: '', branches: ASSETS.sample.branches.map(b => ({ name: b.name, icon: b.icon, color: b.color })) });
+let SETTINGS = null;
 const LS_REPORTS = 'taol-monthly-reports', LS_DATA = 'taol-monthly-data', LS_IMGS = 'taol-monthly-images', LS_HELP = 'taol-monthly-nohelp';
 const ICONS = { box: 'ארגז', truck: 'משאית', shield: 'מגן', check: 'לוח בדיקה' };
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, v) };
@@ -341,6 +352,7 @@ function load() {
   if (!D || !Array.isArray(D.branches) || isEmpty(D)) D = clone(ASSETS.sample);
   D.sample = false;
   try { userImgs = JSON.parse(store.get(LS_IMGS)) || {}; } catch (e) { userImgs = {}; }
+  loadSettings();
   try { reports = JSON.parse(store.get(LS_REPORTS)) || {}; } catch (e) { reports = {}; }
 }
 function save() {
@@ -380,7 +392,7 @@ function renderForm() {
   const pend = perm.admin && cloud.on ? cloud.users.filter(u => u.status === 'pending').length : 0;
   let h = (pend ? `<div class="lock-banner" style="background:#FFF3D6;color:#8A5A00;cursor:pointer" data-openusers="1">🔔 ${pend === 1 ? 'בקשת הרשאה אחת ממתינה' : pend + ' בקשות הרשאה ממתינות'} לאישורך – לחצו לפתיחת ניהול המשתמשים</div>` : '') + reportsCard();
   h += `<section class="card"><h2>כללי</h2>
-    <div class="row">${monthSelect()}${field('שם המחלקה', 'department')}</div>
+    <div class="row">${monthSelect()}</div>
   </section>`;
   h += closed ? `<div class="lock-banner">🔒 הדוח של ${esc(D.month)} סגור והופץ, ולכן אי אפשר לערוך אותו. כדי לשנות משהו לוחצים "פתיחה מחדש לעריכה" למעלה.</div>` : '';
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
@@ -391,13 +403,10 @@ function renderForm() {
       <label class="img upload">+ העלאת תמונה<br>JPG / PNG<input type="file" id="upload" accept="image/*" multiple hidden></label>
     </div></section>`;
   h += `<section class="card" data-scope="all"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
-    ${field('כותרת', 'intro.title')}${field('טקסט', 'intro.text', { area: true, rows: 4, ph: 'כמה משפטים לפתיחה' })}
-    <div class="row">${field('חתימה (שם) – אופציונלי', 'intro.signer')}<label class="f"><span>תפקיד</span><input type="text" value="${esc(ROLE)}" disabled></label></div></section>`;
+    ${field('טקסט', 'intro.text', { area: true, rows: 4, ph: 'כמה משפטים לפתיחה' })}</section>`;
   D.branches.forEach((b, bi) => {
-    h += `<section class="card" data-scope="b${bi}"><h2><span class="dot" style="background:${esc(b.color)}"></span>${esc(b.name)}</h2>
-      <div class="branch-head">${field('שם הענף', `branches.${bi}.name`)}
-        <label class="f"><span>סמל</span><select class="in" data-p="branches.${bi}.icon">${Object.entries(ICONS).map(([k, l]) => `<option value="${k}" ${b.icon === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="f"><span>צבע</span><input type="color" data-p="branches.${bi}.color" value="${esc(b.color)}"></label></div>
+    const st = SETTINGS.branches[bi] || b;
+    h += `<section class="card" data-scope="b${bi}"><h2><span class="dot" style="background:${esc(st.color)}"></span>${esc(st.name)}</h2>
       ${field('בשורה התחתונה (משפט אחד)', `branches.${bi}.headline`, { area: true, ph: 'המשפט החשוב ביותר של החודש בענף' })}
       <label class="f"><span>עיקרי הדברים (3–5 נקודות)</span></label>${list(`branches.${bi}.points`, { area: true, min: 3, max: 5, addLabel: 'נקודה', ph: 'נקודה עיקרית' })}
       <label class="f" style="margin-top:10px"><span>בחודש הבא</span></label>${list(`branches.${bi}.next`, { addLabel: 'פריט', ph: 'מה מתוכנן לחודש הבא' })}
@@ -418,7 +427,6 @@ function renderForm() {
       sec.classList.toggle('mine', mine); sec.classList.toggle('ro', !mine);
       if (!mine) sec.querySelectorAll('input, textarea, select, button').forEach(x => x.disabled = true);
     });
-    const dep = $('[data-p="department"]'); if (dep) dep.disabled = true;
   }
   $('#form').querySelectorAll('textarea').forEach(autoGrow);
 }
@@ -483,7 +491,9 @@ function shrink(file) {
 const pv = $('#pv'), wrap = $('#pvWrap');
 function buildDoc(mode) {
   const imgs = allImgs();
-  const data = Object.assign(clone(D), { sample: false, footer: FOOTER, intro: Object.assign({}, D.intro, { role: ROLE }), heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
+  const data = Object.assign(clone(D), { sample: false, footer: FOOTER, department: DEPARTMENT,
+    intro: Object.assign({}, D.intro, { title: SETTINGS.introTitle, signer: SETTINGS.signer, role: ROLE }), heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
+  data.branches.forEach((b, i) => Object.assign(b, SETTINGS.branches[i] || {}));
   const full = x => String(x ?? '').trim() !== '';
   data.branches.forEach(b => { b.points = (b.points || []).filter(full); b.next = (b.next || []).filter(full); });
   data.upcoming = (data.upcoming || []).filter(e => full(e.date) || full(e.text));
@@ -757,6 +767,10 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 // offline + install as an app (only when served from the web, not from a local file)
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
+function loadSettings() {
+  try { SETTINGS = JSON.parse(store.get(LS_SETTINGS)); } catch (e) { SETTINGS = null; }
+  if (!SETTINGS || !Array.isArray(SETTINGS.branches)) SETTINGS = defaultSettings();
+}
 function start() {
   load(); renderForm(); renderPreview();
   $('#status').textContent = store.get(LS_DATA) ? '✓ נטען מהשמירה האחרונה' : '';
@@ -816,6 +830,7 @@ function cloudDelete(m) { if (cloud.on && canAll()) cloud.fs.deleteDoc(cloud.fs.
 // merge the cloud copy into this device, part by part (newer wins; parts I can't edit always come from the cloud)
 async function cloudSync() {
   const { collection, getDocs } = cloud.fs;
+  await pullSettings().catch(e => console.warn(e));
   const snap = await getDocs(collection(cloud.db, 'reports'));
   let seen = []; try { seen = JSON.parse(store.get(LS_SEEN)) || []; } catch (e) {}
   const remote = new Set(); let curChanged = false;
@@ -882,7 +897,37 @@ function usersCard() {
     ${U.length ? U.map(row).join('') : '<div class="hint">עדיין אין בקשות. מי שנכנס לאתר עם Google בפעם הראשונה ממלא בקשת הרשאה, והיא מופיעה כאן.</div>'}
     <div class="hint" style="margin-top:6px">רמ"ח עורך את כל הדוח. רע"ן עורך רק את הענף שלו ורואה את השאר. אפשר לאשר כמה עורכים לכל ענף.</div></section>`;
 }
+// ---------- admin settings ----------
+function openSettings() {
+  const S = SETTINGS;
+  $('#setBody').innerHTML = `<div class="hint" style="margin-bottom:8px">ענפים (השם, הסמל והצבע מופיעים בכל הדוחות)</div>
+    ${S.branches.map((b, i) => `<div class="row" style="align-items:end;margin-bottom:8px">
+      <label class="f" style="flex:2"><span>שם הענף</span><input type="text" data-sb="${i}.name" value="${esc(b.name)}"></label>
+      <label class="f"><span>סמל</span><select class="in" data-sb="${i}.icon">${Object.entries(ICONS).map(([k, l]) => `<option value="${k}" ${b.icon === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="f" style="flex:0 0 70px"><span>צבע</span><input type="color" data-sb="${i}.color" value="${esc(b.color)}"></label></div>`).join('')}
+    <div class="hint" style="margin:12px 0 8px">דבר ראש המחלקה</div>
+    <div class="row"><label class="f"><span>כותרת</span><input type="text" id="setTitle" value="${esc(S.introTitle)}"></label>
+      <label class="f"><span>חתימה (שם) – אופציונלי</span><input type="text" id="setSigner" value="${esc(S.signer)}"></label></div>
+    <div class="hint">התפקיד בחתימה קבוע: ${esc(ROLE)}. שם המחלקה קבוע: ${esc(DEPARTMENT)}.</div>`;
+  setDlg.showModal();
+}
+$('#setBtn').onclick = openSettings;
+$('#setSave').onclick = async () => {
+  const S = clone(SETTINGS);
+  document.querySelectorAll('[data-sb]').forEach(el => { const [i, k] = el.dataset.sb.split('.'); S.branches[+i][k] = el.value.trim() || S.branches[+i][k]; });
+  S.introTitle = $('#setTitle').value.trim() || 'דבר ראש המחלקה'; S.signer = $('#setSigner').value.trim(); S.updatedAt = Date.now();
+  if (cloud.on) {
+    try { await cloud.fs.setDoc(cloud.fs.doc(cloud.db, 'settings', 'main'), { data: JSON.stringify(S), updatedAt: S.updatedAt, by: cloud.user.email }); }
+    catch (e) { toast('השמירה נכשלה: ' + (e.code || e.message), true); return; }
+  }
+  SETTINGS = S; store.set(LS_SETTINGS, JSON.stringify(S)); setDlg.close(); renderForm(); renderPreview(); toast('✓ ההגדרות נשמרו');
+};
+async function pullSettings() {
+  const d = await cloud.fs.getDoc(cloud.fs.doc(cloud.db, 'settings', 'main'));
+  if (d.exists()) { try { const S = JSON.parse(d.data().data); if (Array.isArray(S.branches)) { SETTINGS = S; store.set(LS_SETTINGS, JSON.stringify(S)); } } catch (e) {} }
+}
 function refreshUsers() {
+  $('#setBtn').style.display = canSettings() ? '' : 'none';
   const pend = cloud.users.filter(u => u.status === 'pending').length, b = $('#usersBadge');
   b.textContent = pend; b.style.display = pend ? '' : 'none';
   $('#usersBtn').style.display = perm.admin && cloud.on ? '' : 'none';
@@ -967,7 +1012,7 @@ async function cloudInit() {
   };
   $('#logoutBtn').onclick = async () => {
     if (!confirm('להתנתק? הדוחות יימחקו מהמכשיר הזה, ויישארו שמורים בענן.')) return;
-    [LS_REPORTS, LS_DATA, LS_IMGS, LS_SEEN, LS_PERM].forEach(k => localStorage.removeItem(k));
+    [LS_REPORTS, LS_DATA, LS_IMGS, LS_SEEN, LS_PERM, LS_SETTINGS].forEach(k => localStorage.removeItem(k));
     await signOut(cloud.auth); location.reload();
   };
   let started = false;
@@ -986,6 +1031,7 @@ async function cloudInit() {
     if (!(p.admin || p.status === 'approved')) return gateScreen(user, p);
     perm = { admin: !!p.admin, role: p.admin ? 'ramach' : p.role, branch: p.branch ?? null };
     cloud.on = true;
+    refreshUsers();
     if (!started) { start(); started = true; }
     try { await cloudSync(); } catch (e) { console.warn(e); toast('אין חיבור לענן, עובדים על העותק שבמכשיר', true); }
     document.body.classList.remove('gated');

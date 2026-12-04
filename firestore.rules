@@ -24,6 +24,11 @@ service cloud.firestore {
         && request.resource.data.role in ['ramach', 'raan'];
     }
 
+    match /settings/{id} {
+      allow read: if isAdmin() || approved();
+      allow write: if isAdmin();
+    }
+
     match /reports/{month} {
       allow read, create: if isAdmin() || approved();
       allow delete: if fullEditor();
