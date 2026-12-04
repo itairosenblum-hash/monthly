@@ -75,7 +75,7 @@ dialog { border: 0; border-radius: 14px; padding: 22px 26px; max-width: 480px; b
 dialog h3 { margin: 0 0 10px; color: var(--navy); }
 dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
 .actions { display: flex; gap: 8px; align-items: center; }
-.tabs { display: none; }
+.tabs, .m-only, .sheet-h, .backdrop { display: none; }
 
 /* ---------- phone / narrow screens ---------- */
 @media (max-width: 820px) {
@@ -83,9 +83,24 @@ dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
   header.top { padding: calc(8px + env(safe-area-inset-top)) 12px 8px; gap: 6px; }
   header.top h1 { font-size: 16px; margin: 0; }
   .status { min-width: 0; font-size: 11px; }
-  .actions { order: 3; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; scrollbar-width: none; }
-  .actions .btn { flex: none; padding: 8px 12px; white-space: nowrap; }
-  #pdfBtn { order: -2; } #jpgBtn { order: -1; } /* downloads first on the phone */
+  header.top { flex-wrap: nowrap; }
+  header.top h1 { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header.top .status { display: none; }
+  .m-only { display: inline-flex; align-items: center; justify-content: center; }
+  #menuBtn { width: 40px; height: 38px; padding: 0; font-size: 20px; }
+  #pdfQuick { height: 38px; }
+  /* the full menu becomes a sheet that slides up from the bottom */
+  .backdrop { display: block; position: fixed; inset: 0; background: rgba(8,20,40,.45); z-index: 20; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .actions { position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; flex-direction: column; align-items: stretch; gap: 8px;
+    background: #fff; border-radius: 18px 18px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom));
+    transform: translateY(105%); transition: transform .22s ease; box-shadow: 0 -8px 30px rgba(0,0,0,.2); }
+  body.menu-open .actions { transform: none; }
+  body.menu-open .backdrop { opacity: 1; pointer-events: auto; }
+  .sheet-h { display: block; text-align: center; font-weight: 800; color: var(--navy); padding: 4px 0 6px; }
+  .sheet-h::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 10px; }
+  .actions .btn, .actions .btn.ghost { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 14px; font-size: 15px;
+    background: var(--soft); color: var(--navy); border: 1px solid var(--line); text-align: right; }
+  .actions .btn.gold { background: var(--gold); border-color: var(--gold); color: #1b1405; }
   main { position: relative; }
   .form { width: 100%; min-width: 0; padding: 12px 10px calc(80px + env(safe-area-inset-bottom)); }
   .preview { display: none; border: 0; }
@@ -113,10 +128,12 @@ dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
   <h1>עורך הסיכום החודשי <span>תאו"ל</span></h1>
   <span class="status" id="status"></span>
   <span class="spacer"></span>
-  <div class="actions">
-  <button class="btn ghost" id="exportBtn" title="שמירת התוכן לקובץ, כדי לפתוח אותו שוב בחודש הבא">💾 שמירה לקובץ</button>
-  <label class="btn ghost" title="טעינת תוכן מקובץ שנשמר קודם">📂 טעינה מקובץ<input type="file" id="importFile" accept=".json" hidden></label>
-  <button class="btn ghost" id="resetBtn" title="חזרה לתוכן הדוגמה">איפוס</button>
+  <button class="btn gold m-only" id="pdfQuick">⬇ PDF</button>
+  <button class="btn ghost m-only" id="menuBtn" aria-label="תפריט">☰</button>
+  <div class="backdrop" id="backdrop"></div>
+  <div class="actions" id="actions">
+  <div class="sheet-h">פעולות</div>
+  <button class="btn ghost" id="resetBtn" title="ניקוי הטופס לחודש חדש">🧹 טופס חדש</button>
   <button class="btn ghost" id="printBtn" title="הדפסה, או שמירה כ-PDF דרך חלון ההדפסה (טקסט שניתן לסמן)">🖨 הדפסה</button>
   <button class="btn" id="jpgBtn" title="הורדת הגרסה שבתצוגה כתמונה (קובץ לכל עמוד)">⬇ JPG</button>
   <button class="btn gold" id="pdfBtn" title="הורדת הגרסה שבתצוגה כקובץ PDF">⬇ PDF</button>
@@ -161,6 +178,16 @@ let D, userImgs = {}, view = 'one', saveTimer = null, renderTimer = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
+const HEB_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const thisMonth = () => { const d = new Date(); return HEB_MONTHS[d.getMonth()] + ' ' + d.getFullYear(); };
+// an empty report: branch names, icons, colors and header images stay, all texts are empty
+function blank() {
+  const S = ASSETS.sample;
+  return { sample: false, month: thisMonth(), department: S.department, heroImages: [...S.heroImages],
+    intro: { title: 'דבר ראש המחלקה', text: '', signer: '', role: '' },
+    branches: S.branches.map(b => ({ name: b.name, icon: b.icon, color: b.color, headline: '', points: ['', '', ''], next: [''] })),
+    upcoming: [], footer: '' };
+}
 const allImgs = () => Object.assign({}, ASSETS.images, userImgs);
 
 function toast(msg, err, ms = 3500) {
@@ -172,13 +199,17 @@ const setP = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.r
 
 // ---------- storage ----------
 function load() {
-  try { D = JSON.parse(store.get(LS_DATA)) || clone(ASSETS.sample); } catch (e) { D = clone(ASSETS.sample); }
+  try { D = JSON.parse(store.get(LS_DATA)); } catch (e) { D = null; }
+  // nothing saved yet, or still the untouched old sample → start with an empty form
+  const S = ASSETS.sample;
+  if (!D || !Array.isArray(D.branches) || (D.month === S.month && D.branches[0]?.headline === S.branches[0].headline)) D = blank();
+  D.sample = false;
   try { userImgs = JSON.parse(store.get(LS_IMGS)) || {}; } catch (e) { userImgs = {}; }
 }
 function save() {
   clearTimeout(saveTimer);
   try { store.set(LS_DATA, JSON.stringify(D)); store.set(LS_IMGS, JSON.stringify(userImgs)); $('#status').textContent = '✓ נשמר בדפדפן'; }
-  catch (e) { $('#status').textContent = '⚠ לא נשמר'; toast('השמירה בדפדפן נכשלה (אולי יותר מדי תמונות). מומלץ "שמירה לקובץ".', true, 7000); }
+  catch (e) { $('#status').textContent = '⚠ לא נשמר'; toast('השמירה בדפדפן נכשלה (אולי יותר מדי תמונות). כדאי להסיר תמונות שהועלו ולא בשימוש.', true, 7000); }
 }
 function changed() { $('#status').textContent = 'שומר…'; clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); clearTimeout(renderTimer); renderTimer = setTimeout(renderPreview, 350); }
 
@@ -194,7 +225,7 @@ function list(path, opts) {
   const arr = getP(D, path) || [];
   const warn = opts.min && arr.length < opts.min ? `מומלץ לפחות ${opts.min}` : opts.max && arr.length > opts.max ? `מומלץ עד ${opts.max} (בעמוד אחד הטקסט יקטן)` : '';
   return `<div class="list">${arr.map((x, i) => `<div class="item"><span class="num">${i + 1}</span>
-      ${opts.area ? `<textarea data-p="${path}.${i}" rows="1">${esc(x)}</textarea>` : `<input type="text" data-p="${path}.${i}" value="${esc(x)}">`}
+      ${opts.area ? `<textarea data-p="${path}.${i}" rows="1" placeholder="${esc(opts.ph || '')}">${esc(x)}</textarea>` : `<input type="text" data-p="${path}.${i}" value="${esc(x)}" placeholder="${esc(opts.ph || '')}">`}
       <button class="btn del" title="מחיקה" data-del="${path}" data-i="${i}">✕</button></div>`).join('')}
     ${warn ? `<div class="warn">${warn}</div>` : ''}
     <button class="btn small" data-add="${path}">+ ${opts.addLabel}</button></div>`;
@@ -206,8 +237,7 @@ function renderForm() {
   const imgs = allImgs();
   let h = `<section class="card"><h2>כללי</h2>
     <div class="row">${field('חודש', 'month', { ph: 'למשל: דצמבר 2026' })}${field('שם המחלקה', 'department')}</div>
-    ${field('שורת תחתית', 'footer')}
-    <label class="check"><input type="checkbox" data-p="sample" ${D.sample ? 'checked' : ''}> להציג סימון "דוגמה" על הדף <span class="hint">(לבטל לפני הפצה)</span></label>
+    ${field('שורת תחתית', 'footer', { ph: 'למשל: לשאלות והערות – מדור מטה, טל׳ …' })}
   </section>`;
   h += `<section class="card"><h2>תמונות הכותרת <span class="hint">לחיצה בוחרת / מבטלת, עד 2. הסדר: 1 משמאל, 2 באמצע</span></h2>
     <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''}" data-img="${esc(k)}">
@@ -216,16 +246,16 @@ function renderForm() {
       <label class="img upload">+ העלאת תמונה<br>JPG / PNG<input type="file" id="upload" accept="image/*" multiple hidden></label>
     </div></section>`;
   h += `<section class="card"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
-    ${field('כותרת', 'intro.title')}${field('טקסט', 'intro.text', { area: true, rows: 4 })}
+    ${field('כותרת', 'intro.title')}${field('טקסט', 'intro.text', { area: true, rows: 4, ph: 'כמה משפטים לפתיחה' })}
     <div class="row">${field('חתימה (שם) – אופציונלי', 'intro.signer')}${field('תפקיד – אופציונלי', 'intro.role')}</div></section>`;
   D.branches.forEach((b, bi) => {
     h += `<section class="card"><h2><span class="dot" style="background:${esc(b.color)}"></span>${esc(b.name)}</h2>
       <div class="branch-head">${field('שם הענף', `branches.${bi}.name`)}
         <label class="f"><span>סמל</span><select class="in" data-p="branches.${bi}.icon">${Object.entries(ICONS).map(([k, l]) => `<option value="${k}" ${b.icon === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="f"><span>צבע</span><input type="color" data-p="branches.${bi}.color" value="${esc(b.color)}"></label></div>
-      ${field('בשורה התחתונה (משפט אחד)', `branches.${bi}.headline`, { area: true })}
-      <label class="f"><span>עיקרי הדברים (3–5 נקודות)</span></label>${list(`branches.${bi}.points`, { area: true, min: 3, max: 5, addLabel: 'נקודה' })}
-      <label class="f" style="margin-top:10px"><span>בחודש הבא</span></label>${list(`branches.${bi}.next`, { addLabel: 'פריט' })}
+      ${field('בשורה התחתונה (משפט אחד)', `branches.${bi}.headline`, { area: true, ph: 'המשפט החשוב ביותר של החודש בענף' })}
+      <label class="f"><span>עיקרי הדברים (3–5 נקודות)</span></label>${list(`branches.${bi}.points`, { area: true, min: 3, max: 5, addLabel: 'נקודה', ph: 'נקודה עיקרית' })}
+      <label class="f" style="margin-top:10px"><span>בחודש הבא</span></label>${list(`branches.${bi}.next`, { addLabel: 'פריט', ph: 'מה מתוכנן לחודש הבא' })}
     </section>`;
   });
   h += `<section class="card"><h2>במבט קדימה – אירועי החודש הבא <span class="hint">אופציונלי, עד 4 מומלץ</span></h2>
@@ -293,7 +323,10 @@ function shrink(file) {
 const pv = $('#pv'), wrap = $('#pvWrap');
 function buildDoc(mode) {
   const imgs = allImgs();
-  const data = Object.assign(clone(D), { heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
+  const data = Object.assign(clone(D), { sample: false, heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
+  const full = x => String(x ?? '').trim() !== '';
+  data.branches.forEach(b => { b.points = (b.points || []).filter(full); b.next = (b.next || []).filter(full); });
+  data.upcoming = (data.upcoming || []).filter(e => full(e.date) || full(e.text));
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   return ASSETS.templates[mode]
     .replace(/url\(fonts\/heebo-hebrew\.woff2\)/g, `url(${ASSETS.fonts.hebrew})`)
@@ -304,8 +337,21 @@ function buildDoc(mode) {
 function renderPreview() {
   clearTimeout(renderTimer);
   const y = wrap.scrollTop;
-  pv.onload = () => setTimeout(() => { fitPreview(); wrap.scrollTop = y; showFit(); }, 300);
+  pv.onload = () => setTimeout(() => { markPages(); fitPreview(); wrap.scrollTop = y; showFit(); }, 300);
   pv.srcdoc = buildDoc(view);
+}
+function markPages() {
+  if (view !== 'two') return;
+  const doc = pv.contentDocument, sheet = doc && doc.getElementById('root'); if (!sheet) return;
+  const pages = pageCuts(sheet.offsetHeight - 14 * MM, blocksOf(sheet));
+  sheet.style.position = 'relative';
+  pages.slice(0, -1).forEach((p, i) => {
+    const m = doc.createElement('div'); m.className = 'pb-marker';
+    m.style.cssText = 'position:absolute;left:-30px;right:-30px;height:0;border-top:3px dashed #E5484D;z-index:50;pointer-events:none;top:' + p.cut + 'px';
+    m.innerHTML = '<span style="position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:#E5484D;color:#fff;font:700 14px Arial,sans-serif;padding:4px 14px;border-radius:10px;white-space:nowrap" dir="rtl">סוף עמוד ' + (i + 1) + ' · תחילת עמוד ' + (i + 2) + '</span>';
+    sheet.appendChild(m);
+  });
+  const info = $('#fitInfo'); if (info) info.textContent = pages.length + ' עמודים · הקו האדום מסמן מעבר עמוד';
 }
 function fitPreview() {
   if (wrap.clientWidth < 50) return; // preview hidden (phone, edit tab)
@@ -317,6 +363,7 @@ function fitPreview() {
   filler.style.height = h * s + 'px';
 }
 function showFit() {
+  if (view !== 'one') return;
   let f = null; try { f = pv.contentWindow.__fitted; } catch (e) {}
   $('#fitInfo').textContent = view === 'one' && f ? (f < 10.95 ? `הטקסט הוקטן ל-${f.toFixed(1)}pt כדי להיכנס בעמוד` : 'הכול נכנס בגודל מלא') : '';
 }
@@ -349,7 +396,7 @@ async function snapshot() {
   await doc.fonts.ready;
   const sheet = doc.getElementById('root');
   const clone = doc.documentElement.cloneNode(true);
-  clone.querySelectorAll('script').forEach(s => s.remove());
+  clone.querySelectorAll('script, .pb-marker').forEach(s => s.remove());
   const fix = doc.createElement('style');
   fix.textContent = `html,body{margin:0!important;padding:0!important;background:#fff!important;width:${PAGE_W}px}
     #root{margin:0!important;box-shadow:none!important;padding-bottom:0!important}`;
@@ -366,14 +413,17 @@ async function snapshot() {
   const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(img, 0, 0, c.width, c.height);
   // block positions, so the two-page version is cut between sections, never through a card
-  const top = sheet.getBoundingClientRect().top;
-  const blocks = [...sheet.querySelectorAll(':scope > header, .wrap > *')].map(el => { const r = el.getBoundingClientRect(); return { t: r.top - top, b: r.bottom - top }; });
-  return { canvas: c, h, blocks };
+  return { canvas: c, h, blocks: blocksOf(sheet) };
 }
 
 // split into A4 pages: same margins as the printed version (page 1 from the top, later pages 12mm top, 14mm bottom)
-function paginate({ canvas, h, blocks }) {
-  if (view === 'one') return [canvas];
+// block positions, so the two-page version is cut between sections, never through a card
+function blocksOf(sheet) {
+  const top = sheet.getBoundingClientRect().top;
+  return [...sheet.querySelectorAll(':scope > header, .wrap > *')].filter(el => !el.classList.contains('pb-marker'))
+    .map(el => { const r = el.getBoundingClientRect(); return { t: r.top - top, b: r.bottom - top }; });
+}
+function pageCuts(h, blocks) {
   const pages = [];
   let y = 0;
   while (y < h - 2) {
@@ -387,6 +437,11 @@ function paginate({ canvas, h, blocks }) {
     pages.push({ y, cut, first });
     y = cut;
   }
+  return pages;
+}
+function paginate({ canvas, h, blocks }) {
+  if (view === 'one') return [canvas];
+  const pages = pageCuts(h, blocks);
   return pages.map((p, i) => {
     const c = document.createElement('canvas'); c.width = Math.round(PAGE_W * SCALE); c.height = Math.round(PAGE_H * SCALE);
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
@@ -445,29 +500,17 @@ $('#pdfBtn').onclick = e => exportAs('pdf', e.currentTarget);
 $('#jpgBtn').onclick = e => exportAs('jpg', e.currentTarget);
 
 // ---------- export / import ----------
-$('#exportBtn').onclick = () => {
-  save();
-  const used = {}; D.heroImages.forEach(k => { if (userImgs[k]) used[k] = userImgs[k]; });
-  const blob = new Blob([JSON.stringify({ type: 'taol-monthly', data: D, images: used }, null, 1)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = safeName(`תוכן ${D.month}`) + '.json'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('הקובץ נשמר בתיקיית ההורדות');
-};
-$('#importFile').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try {
-    const j = JSON.parse(await f.text());
-    const data = j.type === 'taol-monthly' ? j.data : j;
-    if (!data || !Array.isArray(data.branches)) throw new Error();
-    if (!confirm(`לטעון את "${f.name}"? התוכן הנוכחי בעורך יוחלף.`)) return;
-    D = data; Object.assign(userImgs, j.images || {});
-    renderForm(); save(); renderPreview(); toast('נטען: ' + (D.month || f.name));
-  } catch (err) { toast('הקובץ לא נראה כמו קובץ תוכן של הסיכום', true); }
-};
 $('#resetBtn').onclick = () => {
-  if (!confirm('לחזור לתוכן הדוגמה? התוכן הנוכחי יימחק (כדאי לשמור לקובץ קודם).')) return;
-  D = clone(ASSETS.sample); renderForm(); save(); renderPreview();
+  if (!confirm('לנקות את הטופס לחודש חדש? התוכן הנוכחי יימחק (כדאי להוריד PDF קודם).')) return;
+  D = blank(); renderForm(); save(); renderPreview();
 };
+
+// phone: menu sheet
+const menu = open => document.body.classList.toggle('menu-open', open);
+$('#menuBtn').onclick = () => menu(true);
+$('#backdrop').onclick = () => menu(false);
+$('#actions').addEventListener('click', e => { if (e.target.closest('button, label')) setTimeout(() => menu(false), 50); });
+$('#pdfQuick').onclick = e => exportAs('pdf', e.currentTarget);
 
 // phone: switch between the form and the preview
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
@@ -481,7 +524,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 load(); renderForm(); renderPreview();
-$('#status').textContent = store.get(LS_DATA) ? '✓ נטען מהשמירה האחרונה' : 'תוכן לדוגמה';
+$('#status').textContent = store.get(LS_DATA) ? '✓ נטען מהשמירה האחרונה' : '';
 </script>
 </body>
 </html>
