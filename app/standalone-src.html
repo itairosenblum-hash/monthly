@@ -238,7 +238,7 @@ fieldset.locked:disabled { opacity: .6; }
   <h3>בקשת מילוי ב-WhatsApp</h3>
   <p style="margin:0 0 12px">בוחרים חודש, ונפתחת הודעה מוכנה עם קישור שפותח את הדוח של אותו חודש.</p>
   <label class="f"><span>חודש</span><select class="in" id="askMonth"></select></label>
-  <label class="f"><span>להגיש עד (לא חובה)</span><input type="text" id="askDue" placeholder="למשל 28.12"></label>
+  <label class="f"><span>להגיש עד (לא חובה)</span><input type="date" id="askDue" style="font:inherit;padding:8px 10px;border:1px solid #cfd4dc;border-radius:8px"></label>
   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="askSend">💬 פתיחה ב-WhatsApp</button><button class="btn small" onclick="askDlg.close()">ביטול</button></div>
 </dialog>
 <dialog id="usersDlg" style="max-width:min(760px,94vw);width:760px">
@@ -750,7 +750,7 @@ $('#askBtn').onclick = () => {
   askDlg.showModal();
 };
 $('#askSend').onclick = () => {
-  const m = $('#askMonth').value, due = $('#askDue').value.trim();
+  const m = $('#askMonth').value, dv = $('#askDue').value, due = dv ? dv.split('-').reverse().join('/') : '';
   const text = [
     'היי 👋 מתחילים את הדוח החודשי של מחלקת תאו"ל ל*' + m + '*.',
     'נא למלא את החלק של הענף שלכם' + (due ? ' עד *' + due + '*' : '') + ':',
