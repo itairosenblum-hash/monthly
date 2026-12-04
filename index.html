@@ -186,7 +186,9 @@ fieldset.locked:disabled { opacity: .6; }
   <div class="actions" id="actions">
   <div class="sheet-h">פעולות</div>
   <button class="btn ghost" id="distBtn" title="שליחת קובץ ה-PDF של הדוח ב-WhatsApp">📤 הפצת הדוח ב-WhatsApp</button>
-  <button class="btn ghost" id="shareBtn" title="שליחת קישור לאתר עם הסבר למילוי">🔗 קישור למילוי ב-WhatsApp</button>
+  <button class="btn ghost" id="askBtn" title="בקשה ב-WhatsApp למלא את הדוח של חודש מסוים">📝 בקשת מילוי ב-WhatsApp</button>
+  <button class="btn ghost" id="shareBtn" title="שיתוף האתר ב-WhatsApp עם הסבר איך ממלאים">📣 שיתוף האפליקציה</button>
+  <button class="btn ghost" id="usersBtn" style="display:none" title="אישור בקשות והרשאות">👥 ניהול משתמשים <span class="pill pend" id="usersBadge" style="display:none"></span></button>
   <button class="btn ghost" id="resetBtn" title="ניקוי הטופס לחודש חדש">🧹 טופס חדש</button>
   <button class="btn ghost" id="printBtn" title="הדפסה, או שמירה כ-PDF דרך חלון ההדפסה (טקסט שניתן לסמן)">🖨 הדפסה</button>
   <button class="btn" id="jpgBtn" title="הורדת הגרסה שבתצוגה כתמונה (קובץ לכל עמוד)">⬇ JPG</button>
@@ -216,6 +218,17 @@ fieldset.locked:disabled { opacity: .6; }
   <div id="gateForm"></div>
   <div class="who" id="gateWho"></div>
 </div></div>
+<dialog id="askDlg">
+  <h3>בקשת מילוי ב-WhatsApp</h3>
+  <p style="margin:0 0 12px">בוחרים חודש, ונפתחת הודעה מוכנה עם קישור שפותח את הדוח של אותו חודש.</p>
+  <label class="f"><span>חודש</span><select class="in" id="askMonth"></select></label>
+  <label class="f"><span>להגיש עד (לא חובה)</span><input type="text" id="askDue" placeholder="למשל 28.12"></label>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="askSend">💬 פתיחה ב-WhatsApp</button><button class="btn small" onclick="askDlg.close()">ביטול</button></div>
+</dialog>
+<dialog id="usersDlg" style="max-width:min(760px,94vw);width:760px">
+  <div id="usersBody"></div>
+  <div style="margin-top:12px"><button class="btn small" onclick="usersDlg.close()">סגירה</button></div>
+</dialog>
 <dialog id="printHelp">
   <h3>שמירה כ-PDF</h3>
   <p style="margin:0 0 8px">בחלון ההדפסה שייפתח:</p>
@@ -365,7 +378,8 @@ function renderForm() {
   D.heroImages = (D.heroImages || []).filter(k => allImgs()[k]);
   const imgs = allImgs();
   const closed = D.status === 'closed';
-  let h = (perm.admin && cloud.on ? usersCard() : '') + reportsCard();
+  const pend = perm.admin && cloud.on ? cloud.users.filter(u => u.status === 'pending').length : 0;
+  let h = (pend ? `<div class="lock-banner" style="background:#FFF3D6;color:#8A5A00;cursor:pointer" data-openusers="1">🔔 ${pend === 1 ? 'בקשת הרשאה אחת ממתינה' : pend + ' בקשות הרשאה ממתינות'} לאישורך – לחצו לפתיחת ניהול המשתמשים</div>` : '') + reportsCard();
   h += `<section class="card"><h2>כללי</h2>
     <div class="row">${monthSelect()}${field('שם המחלקה', 'department')}</div>
   </section>`;
@@ -432,6 +446,7 @@ $('#form').addEventListener('change', async e => {
   if (el.dataset.p && (el.tagName === 'SELECT' || el.type === 'checkbox')) { setP(D, el.dataset.p, el.type === 'checkbox' ? el.checked : el.value); changed(); }
 });
 $('#form').addEventListener('click', e => {
+  if (e.target.closest('[data-openusers]')) return openUsers();
   const r = e.target.closest('[data-open],[data-rmrep],[data-close],[data-reopen]'); if (r) return reportAction(r);
   const t = e.target.closest('[data-add],[data-del],[data-img],[data-rmimg]'); if (!t) return;
   if (D.status === 'closed') return;
@@ -692,15 +707,37 @@ const SHARE_TEXT = [
   SITE,
   '',
   '*איך ממלאים:*',
+  '0. בכניסה הראשונה מתחברים עם Google ושולחים בקשת הרשאה (תפקיד וענף). אחרי האישור אפשר לערוך.',
   '1. בכרטיס "כללי" בוחרים את החודש.',
   '2. בכל ענף כותבים משפט אחד ל"בשורה התחתונה", 3–5 נקודות עיקריות, ומה מתוכנן לחודש הבא.',
   '3. אפשר להוסיף דבר ראש המחלקה ואירועים לחודש הבא (לא חובה).',
   '4. בודקים ב"תצוגה מקדימה" (עמוד אחד או שני עמודים).',
   '5. מורידים ⬇ PDF או ⬇ JPG ושולחים אליי.',
   '',
-  'התוכן נשמר אוטומטית במכשיר שלך, ובטלפון אפשר להוסיף את האתר למסך הבית.'
+  'התוכן נשמר אוטומטית ומשותף לכל העורכים, ובטלפון אפשר להוסיף את האתר למסך הבית.'
 ].join(String.fromCharCode(10));
 $('#shareBtn').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(SHARE_TEXT), '_blank');
+// ask people to fill in a specific month
+$('#askBtn').onclick = () => {
+  const opts = monthOptions(); if (!opts.includes(D.month)) opts.push(D.month);
+  opts.sort((a, b) => monthIndex(a) - monthIndex(b));
+  $('#askMonth').innerHTML = opts.map(m => `<option ${m === D.month ? 'selected' : ''}>${esc(m)}</option>`).join('');
+  askDlg.showModal();
+};
+$('#askSend').onclick = () => {
+  const m = $('#askMonth').value, due = $('#askDue').value.trim();
+  const text = [
+    'היי 👋 מתחילים את הדוח החודשי של מחלקת תאו"ל ל*' + m + '*.',
+    'נא למלא את החלק של הענף שלכם' + (due ? ' עד *' + due + '*' : '') + ':',
+    'בשורה התחתונה (משפט אחד), 3–5 נקודות עיקריות, ומה מתוכנן לחודש הבא.',
+    '',
+    'הקישור פותח ישר את הדוח של ' + m + ' (כניסה עם Google):',
+    SITE + '?month=' + encodeURIComponent(m),
+    '',
+    'תודה!'
+  ].join(String.fromCharCode(10));
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); askDlg.close();
+};
 
 // phone: menu sheet
 const menu = open => document.body.classList.toggle('menu-open', open);
@@ -819,7 +856,7 @@ async function cloudSync() {
     D.sample = false; store.set(LS_DATA, JSON.stringify(D));
   }
   if (perm.admin) await loadUsers();
-  renderForm(); renderPreview();
+  refreshUsers(); renderForm(); renderPreview();
 }
 
 // ---------- users and approvals ----------
@@ -846,10 +883,18 @@ function usersCard() {
     ${U.length ? U.map(row).join('') : '<div class="hint">עדיין אין בקשות. מי שנכנס לאתר עם Google בפעם הראשונה ממלא בקשת הרשאה, והיא מופיעה כאן.</div>'}
     <div class="hint" style="margin-top:6px">רמ"ח עורך את כל הדוח. רע"ן עורך רק את הענף שלו ורואה את השאר. אפשר לאשר כמה עורכים לכל ענף.</div></section>`;
 }
-$('#form').addEventListener('change', e => {
+function refreshUsers() {
+  const pend = cloud.users.filter(u => u.status === 'pending').length, b = $('#usersBadge');
+  b.textContent = pend; b.style.display = pend ? '' : 'none';
+  $('#usersBtn').style.display = perm.admin && cloud.on ? '' : 'none';
+  if (usersDlg.open) $('#usersBody').innerHTML = usersCard();
+}
+async function openUsers() { $('#usersBody').innerHTML = usersCard(); usersDlg.showModal(); try { await loadUsers(); refreshUsers(); } catch (e) {} }
+$('#usersBtn').onclick = openUsers;
+$('#usersDlg').addEventListener('change', e => {
   if (e.target.matches('[data-urole]')) e.target.closest('.u-row').querySelector('[data-ubranch]').disabled = e.target.value === 'ramach';
 });
-$('#form').addEventListener('click', async e => {
+$('#usersDlg').addEventListener('click', async e => {
   const b = e.target.closest('[data-uact]'); if (!b || !perm.admin) return;
   const row = b.closest('.u-row'), uid = row.dataset.uid, u = cloud.users.find(x => x.id === uid) || {};
   const { doc, updateDoc, deleteDoc } = cloud.fs, ref = doc(cloud.db, 'users', uid);
@@ -858,7 +903,7 @@ $('#form').addEventListener('click', async e => {
     if (b.dataset.uact === 'approve') { await updateDoc(ref, { status: 'approved', role, branch, decidedAt: Date.now() }); toast('✓ ' + (u.name || u.email) + ' אושר: ' + (role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + branchNames()[branch])); }
     else if (b.dataset.uact === 'reject') { if (!confirm('לבטל את ההרשאה של ' + (u.name || u.email) + '?')) return; await updateDoc(ref, { status: 'rejected', decidedAt: Date.now() }); toast('ההרשאה בוטלה'); }
     else if (b.dataset.uact === 'remove') { if (!confirm('למחוק את ' + (u.name || u.email) + ' מהרשימה? הוא יוכל לבקש הרשאה מחדש.')) return; await deleteDoc(ref); toast('נמחק מהרשימה'); }
-    await loadUsers(); renderForm();
+    await loadUsers(); refreshUsers(); renderForm();
   } catch (err) { toast('הפעולה נכשלה: ' + (err.code || err.message), true); }
 });
 
@@ -947,13 +992,20 @@ async function cloudInit() {
     document.body.classList.remove('gated');
     $('#logoutBtn').style.display = ''; $('#logoutBtn').title = 'מחובר בתור ' + user.email;
     $('#status').textContent = '✓ מחובר: ' + (p.name || user.email);
+    applyUrlMonth();
     const pend = perm.admin ? cloud.users.filter(u => u.status === 'pending').length : 0;
     if (pend) toast('🔔 יש ' + pend + ' בקשות הרשאה שממתינות לאישורך (למעלה בטופס)', false, 8000);
   });
   document.addEventListener('visibilitychange', () => { if (cloud.on && document.visibilityState === 'visible') cloudSync().catch(() => {}); });
 }
 
-if (FIREBASE) cloudInit(); else start();
+// a link with ?month=... opens that month's report
+function applyUrlMonth() {
+  const m = new URLSearchParams(location.search).get('month');
+  if (m && HEB_MONTHS.includes(m.split(' ')[0]) && m !== D.month) switchMonth(m);
+  if (m) history.replaceState(null, '', location.pathname);
+}
+if (FIREBASE) cloudInit(); else { start(); applyUrlMonth(); }
 </script>
 </body>
 </html>
