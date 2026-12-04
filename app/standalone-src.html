@@ -284,7 +284,7 @@ const LS_SETTINGS = 'taol-monthly-settings', DEPARTMENT = 'מחלקת תאו"ל'
 const defaultSettings = () => ({ introTitle: 'דבר ראש המחלקה', signer: '', branches: ASSETS.sample.branches.map(b => ({ name: b.name, icon: b.icon, color: b.color })) });
 let SETTINGS = null;
 const LS_REPORTS = 'taol-monthly-reports', LS_DATA = 'taol-monthly-data', LS_IMGS = 'taol-monthly-images', LS_HELP = 'taol-monthly-nohelp';
-const ICONS = { box: 'ארגז', truck: 'משאית', shield: 'מגן', check: 'לוח בדיקה' };
+const ICONS = { box: 'ארגז', truck: 'משאית', shield: 'מגן', check: 'לוח בדיקה', plan: 'תכנון ותקציב' };
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, v) };
 let reports = {}, D, userImgs = {}, view = 'one', saveTimer = null, renderTimer = null;
 const $ = s => document.querySelector(s);
@@ -400,6 +400,7 @@ function list(path, opts) {
     <button class="btn small" data-add="${path}">+ ${opts.addLabel}</button></div>`;
 }
 function renderForm() {
+  fillBranches(D);
   D.intro = D.intro || { title: 'דבר ראש המחלקה', text: '', signer: '', role: '' };
   D.upcoming = D.upcoming || [];
   D.heroImages = (D.heroImages || []).filter(k => allImgs()[k]);
@@ -506,6 +507,7 @@ function shrink(file) {
 // ---------- preview (the design templates, filled with the current content) ----------
 const pv = $('#pv'), wrap = $('#pvWrap');
 function buildDoc(mode) {
+  fillBranches(D);
   const imgs = allImgs();
   const data = Object.assign(clone(D), { sample: false, footer: FOOTER, department: DEPARTMENT,
     intro: Object.assign({}, D.intro, { title: SETTINGS.introTitle, signer: SETTINGS.signer, role: ROLE }), heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
@@ -786,6 +788,14 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 function loadSettings() {
   try { SETTINGS = JSON.parse(store.get(LS_SETTINGS)); } catch (e) { SETTINGS = null; }
   if (!SETTINGS || !Array.isArray(SETTINGS.branches)) SETTINGS = defaultSettings();
+  fillSettings(SETTINGS);
+}
+// a branch added later (e.g. ענף תכנון) shows up in older settings and reports too
+function fillSettings(S) { const d = defaultSettings().branches; for (let i = S.branches.length; i < d.length; i++) S.branches.push(d[i]); return S; }
+function fillBranches(r) {
+  r.branches = r.branches || [];
+  for (let i = r.branches.length; i < SETTINGS.branches.length; i++) r.branches.push(Object.assign({}, SETTINGS.branches[i], { headline: '', points: ['', '', ''], next: [''] }));
+  return r;
 }
 function start() {
   load(); renderForm(); renderPreview();
@@ -916,7 +926,7 @@ function usersCard() {
 // ---------- admin settings ----------
 function openSettings() {
   const S = SETTINGS;
-  const EMO = { box: '📦', truck: '🚚', shield: '🛡️', check: '📋' };
+  const EMO = { box: '📦', truck: '🚚', shield: '🛡️', check: '📋', plan: '📊' };
   $('#setBody').innerHTML = `<div class="set-sec">ענפים <span class="hint">– השם, הסמל והצבע מופיעים בכל הדוחות</span></div>
     ${S.branches.map((b, i) => `<div class="set-b" style="--c:${esc(b.color)}" data-row="${i}">
       <div class="top"><span class="ico">${EMO[b.icon] || ''}</span><input type="text" data-sb="${i}.name" value="${esc(b.name)}" aria-label="שם הענף"></div>
@@ -944,7 +954,7 @@ $('#setSave').onclick = async () => {
 };
 async function pullSettings() {
   const d = await cloud.fs.getDoc(cloud.fs.doc(cloud.db, 'settings', 'main'));
-  if (d.exists()) { try { const S = JSON.parse(d.data().data); if (Array.isArray(S.branches)) { SETTINGS = S; store.set(LS_SETTINGS, JSON.stringify(S)); } } catch (e) {} }
+  if (d.exists()) { try { const S = JSON.parse(d.data().data); if (Array.isArray(S.branches)) { SETTINGS = fillSettings(S); store.set(LS_SETTINGS, JSON.stringify(S)); } } catch (e) {} }
 }
 function refreshUsers() {
   $('#setBtn').style.display = canSettings() ? '' : 'none';

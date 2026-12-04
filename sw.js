@@ -1,6 +1,6 @@
 // Service worker: lets the editor open without internet and be installed as an app.
 // Pages are fetched fresh when online (so updates show up), and served from the cache when offline.
-const CACHE = 'taol-monthly-v14';
+const CACHE = 'taol-monthly-v15';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
