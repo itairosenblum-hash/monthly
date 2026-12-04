@@ -146,6 +146,9 @@ dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
 .grp .menu .viewas { display: flex; white-space: nowrap; padding: 6px 10px 8px; color: var(--navy); border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .grp .menu .viewas select { flex: 1; max-width: none; }
 .who-m { font-size: 12px; color: var(--muted); padding: 6px 12px; direction: ltr; text-align: right; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.wa { width: 18px; height: 18px; vertical-align: -4px; flex: none; }
+#adminGrp.has-new .gbtn { border-color: #FF6B5E; box-shadow: 0 0 0 2px rgba(217,48,37,.35); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(217,48,37,.15); } }
 .nbadge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #D93025; color: #fff; font-size: 12px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px #fff; }
 #menuBtn .nbadge { position: absolute; top: -6px; left: -6px; }
 #usersBtn .nbadge { margin-inline-start: auto; }
@@ -248,8 +251,8 @@ fieldset.locked:disabled { opacity: .6; }
   <div class="backdrop" id="backdrop"></div>
   <div class="actions" id="actions">
   <div class="sheet-h">פעולות</div>
-  <div class="grp" id="shareGrp"><button class="btn ghost gbtn">📤 שיתוף ▾</button><div class="menu" data-title="שיתוף ב-WhatsApp">
-    <button class="btn ghost" id="distBtn" title="שליחת קובץ ה-PDF של הדוח ב-WhatsApp">📤 הפצת הדוח ב-WhatsApp</button>
+  <div class="grp" id="shareGrp"><button class="btn ghost gbtn"><svg class="wa" viewBox="0 0 32 32" aria-hidden="true"><path fill="#25D366" d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1.7 6.6 1.7 7.2 0 13-5.7 13-12.8S23.2 3 16 3z"/><path fill="#fff" d="M23.3 19.3c-.4-.2-2.3-1.1-2.6-1.2-.4-.1-.6-.2-.9.2-.3.4-1 1.2-1.2 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.9-1.1-1-1.9-2.2-2.1-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.3-.4.4-.6.1-.3.1-.5 0-.7l-1.2-2.8c-.3-.7-.6-.6-.9-.6h-.7c-.3 0-.7.1-1 .5-.4.4-1.4 1.3-1.4 3.2s1.4 3.7 1.6 4c.2.3 2.8 4.2 6.7 5.9 2.4 1 3.3 1.1 4.5.9.7-.1 2.3-.9 2.6-1.8.3-.9.3-1.7.2-1.8-.1-.2-.4-.3-.8-.5z"/></svg> שיתוף ▾</button><div class="menu" data-title="שיתוף ב-WhatsApp">
+    <button class="btn ghost" id="distBtn" title="שליחת קובץ ה-PDF של הדוח ב-WhatsApp"><svg class="wa" viewBox="0 0 32 32" aria-hidden="true"><path fill="#25D366" d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1.7 6.6 1.7 7.2 0 13-5.7 13-12.8S23.2 3 16 3z"/><path fill="#fff" d="M23.3 19.3c-.4-.2-2.3-1.1-2.6-1.2-.4-.1-.6-.2-.9.2-.3.4-1 1.2-1.2 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.9-1.1-1-1.9-2.2-2.1-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.3-.4.4-.6.1-.3.1-.5 0-.7l-1.2-2.8c-.3-.7-.6-.6-.9-.6h-.7c-.3 0-.7.1-1 .5-.4.4-1.4 1.3-1.4 3.2s1.4 3.7 1.6 4c.2.3 2.8 4.2 6.7 5.9 2.4 1 3.3 1.1 4.5.9.7-.1 2.3-.9 2.6-1.8.3-.9.3-1.7.2-1.8-.1-.2-.4-.3-.8-.5z"/></svg> הפצת הדוח ב-WhatsApp</button>
     <button class="btn ghost" id="askBtn" title="בקשה ב-WhatsApp למלא את הדוח של חודש מסוים">📝 בקשת מילוי לחודש</button>
     <button class="btn ghost" id="shareBtn" title="שיתוף האתר ב-WhatsApp עם הסבר איך ממלאים">📣 שיתוף האפליקציה</button>
   </div></div>
@@ -258,7 +261,7 @@ fieldset.locked:disabled { opacity: .6; }
     <button class="btn ghost" id="usersBtn" style="display:none" title="אישור בקשות והרשאות">👥 ניהול משתמשים <span class="nbadge" id="usersBadge" style="display:none"></span></button>
     <button class="btn ghost" id="setBtn" title="שמות ענפים, סמלים, צבעים וחתימה">⚙ הגדרות הדוח</button>
   </div></div>
-  <div class="grp" id="moreGrp"><button class="btn ghost gbtn" title="עוד">⋯</button><div class="menu" data-title="עוד">
+  <div class="grp" id="moreGrp"><button class="btn ghost gbtn" title="הדפסה וטופס חדש">📄 עוד ▾</button><div class="menu" data-title="עוד">
     <button class="btn ghost" id="printBtn" title="הדפסה, או שמירה כ-PDF דרך חלון ההדפסה (טקסט שניתן לסמן)">🖨 הדפסה</button>
     <button class="btn ghost" id="resetBtn" title="ניקוי הטופס לחודש חדש">🧹 טופס חדש</button>
   </div></div>
@@ -907,6 +910,7 @@ function refreshGroups() {
   const vis = el => el && el.style.display !== 'none';
   $('#adminGrp').style.display = ['#viewAsWrap', '#usersBtn', '#setBtn'].some(id => vis($(id))) ? '' : 'none';
   const pend = $('#usersBadge').style.display === 'none' ? '' : $('#usersBadge').textContent;
+  $('#adminGrp').classList.toggle('has-new', !!pend);
   ['#adminBadge', '#menuBadge'].forEach(id => { $(id).textContent = pend; $(id).style.display = pend ? '' : 'none'; });
   $('#usersBtn').title = pend ? pend + ' בקשות ממתינות לאישור' : 'אישור בקשות והרשאות';
   $('#userGrp').style.display = vis($('#logoutBtn')) && cloud.user ? '' : 'none';
@@ -1239,6 +1243,19 @@ async function cloudInit() {
     perm = { admin: !!p.admin, role: p.admin ? 'ramach' : p.role, branch: p.branch ?? null };
     cloud.on = true;
     refreshUsers();
+    if (perm.admin && !cloud.liveUsers) {
+      // new access requests show up right away (badge + toast), without refreshing
+      let known = null;
+      cloud.liveUsers = cloud.fs.onSnapshot(cloud.fs.collection(cloud.db, 'users'), snap => {
+        cloud.users = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+        const pend = cloud.users.filter(u => u.status === 'pending');
+        if (known) pend.filter(u => !known.has(u.id)).forEach(u => toast('🔔 בקשת הרשאה חדשה: ' + (u.name || u.email), false, 8000));
+        known = new Set(pend.map(u => u.id));
+        refreshUsers();
+        const banner = document.querySelector('[data-openusers]');
+        if (!!banner !== !!pend.length && !document.activeElement.matches('input, textarea')) renderForm();
+      }, e => console.warn(e));
+    }
     if (!started) { start(); started = true; }
     try { await cloudSync(); } catch (e) { console.warn(e); toast('אין חיבור לענן, עובדים על העותק שבמכשיר', true); }
     document.body.classList.remove('gated');
