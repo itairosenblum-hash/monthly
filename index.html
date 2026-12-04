@@ -134,6 +134,27 @@ dialog h3 { margin: 0 0 10px; color: var(--navy); }
 dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
 .actions { display: flex; gap: 8px; align-items: center; }
 .tabs, .m-only, .sheet-h, .backdrop { display: none; }
+.pill.prep { background: #E4EEFB; color: #1D4F91; }
+.pill.ready { background: #E9E4FB; color: #4F3AA5; }
+.rp-cur { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; background: var(--soft); }
+.rp-cur .t { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rp-cur .t b { font-size: 18px; color: var(--navy); }
+.rp-cur .t .sub { color: var(--muted); font-size: 12px; }
+.rp-prog { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.rp-b { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 3px 9px 3px 7px; border-radius: 20px; background: #fff; border: 1px solid var(--line); color: var(--muted); }
+.rp-b i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--c); flex: none; }
+.rp-b.ok { color: var(--ink, #1b2430); font-weight: 600; } .rp-b.ok i { background: var(--c); }
+.rp-b.me { box-shadow: 0 0 0 2px var(--gold); }
+.rp-act { display: flex; gap: 6px; flex-wrap: wrap; }
+.rp-act .btn { flex: 1 1 auto; justify-content: center; }
+.rp-steps { font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 2; }
+.rp-steps .pill { font-size: 11px; padding: 1px 7px; }
+.pill { white-space: nowrap; }
+.rep-row { flex-wrap: wrap; row-gap: 4px; }
+.rep-row .m { min-width: 0 !important; }
+.rep-row .d { min-width: 70px; }
+.rep-row [data-open] { margin-inline-start: auto; }
+.dots { display: inline-flex; gap: 3px; } .dots i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--c); } .dots i.ok { background: var(--c); }
 .reports .cur { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--soft); margin-bottom: 10px; }
 .reports .cur b { font-size: 16px; color: var(--navy); }
 .pill { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 20px; padding: 2px 10px; }
@@ -303,19 +324,41 @@ const HEB_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מא�
 // ---------- saved reports (one per month) ----------
 const monthIndex = m => { const [n, y] = String(m).split(' '); return (+y || 0) * 12 + HEB_MONTHS.indexOf(n); };
 const fmtDate = t => t ? new Date(t).toLocaleDateString('he-IL') : '';
+// status of a report: closed, ready (all branches filled), in progress, or draft (nothing filled yet)
+const filled = b => (b.points || []).some(p => String(p).trim());
+function repStatus(r) {
+  if (r.status === 'closed') return { k: 'closed', l: '✓ הופץ', cls: 'closed' };
+  const n = (r.branches || []).filter(filled).length, all = (r.branches || []).length;
+  if (n && n === all) return { k: 'ready', l: 'מוכן להפצה', cls: 'ready' };
+  if (n) return { k: 'prep', l: 'בהכנה', cls: 'prep' };
+  return { k: 'draft', l: 'טיוטה', cls: 'draft' };
+}
+const dots = r => `<span class="dots">${(r.branches || []).map((b, i) => `<i class="${filled(b) ? 'ok' : ''}" style="--c:${esc((SETTINGS.branches[i] || b).color)}"></i>`).join('')}</span>`;
 function reportsCard() {
-  const closed = D.status === 'closed';
-  const months = Object.keys(reports).sort((a, b) => monthIndex(b) - monthIndex(a));
-  const pill = r => r.status === 'closed' ? '<span class="pill closed">✓ סגור והופץ</span>' : '<span class="pill draft">טיוטה</span>';
+  fillBranches(D);
+  const st = repStatus(D), closed = st.k === 'closed';
+  const n = D.branches.filter(filled).length;
+  const months = Object.keys(reports).filter(m => m !== D.month).sort((a, b) => monthIndex(b) - monthIndex(a));
+  const sub = closed ? 'הופץ ב-' + fmtDate(D.closedAt) : n + ' מתוך ' + D.branches.length + ' ענפים מולאו' + (D.updatedAt ? ' · עודכן ' + fmtDate(D.updatedAt) : '');
+  const prog = D.branches.map((b, i) => { const s2 = SETTINGS.branches[i] || b;
+    return `<span class="rp-b ${filled(b) ? 'ok' : ''} ${!canAll() && i === perm.branch ? 'me' : ''}" style="--c:${esc(s2.color)}" title="${filled(b) ? 'מולא' : 'עוד לא מולא'}"><i></i>${esc(s2.name.replace(/^ענף /, ''))}</span>`; }).join('');
+  let act = '';
+  if (canAll()) act = closed
+    ? '<button class="btn small" data-share="1">📤 שליחה שוב ב-WhatsApp</button><button class="btn small" data-reopen="1">🔓 פתיחה מחדש לעריכה</button>'
+    : `<button class="btn small ${st.k === 'ready' ? 'gold' : ''}" data-share="1">📤 הפצה ב-WhatsApp</button><button class="btn small" data-close="1">✓ סימון כהופץ</button>`;
+  else if (!closed) { const mine = filled(D.branches[perm.branch] || {}); act = `<div class="hint">${mine ? '✓ מילאת את הענף שלך. אפשר לעדכן עד שהדוח יופץ.' : '✎ הענף שלך עוד לא מולא. ממלאים למטה, בכרטיס המודגש.'}</div>`; }
   return `<section class="card reports"><h2>הדוחות שלי</h2>
-    <div class="cur"><b>${esc(D.month)}</b>${pill(D)}${closed && D.closedAt ? `<span class="hint">הופץ ב-${fmtDate(D.closedAt)}</span>` : ''}
-      <span class="spacer"></span>
-      ${!canAll() ? '' : closed ? '<button class="btn small" data-reopen="1">🔓 פתיחה מחדש לעריכה</button>' : '<button class="btn small" data-close="1">✓ סימון: סגור והופץ</button>'}</div>
-    ${canAll() ? '' : `<div class="hint" style="margin:-4px 0 10px">אתה עורך את <b>${esc(branchNames()[perm.branch] || '')}</b>. שאר חלקי הדוח מוצגים לצפייה בלבד.</div>`}
-    ${months.length ? `<div class="hint" style="margin-bottom:6px">דוחות שנשמרו במכשיר הזה:</div><div class="rep-list">${months.map(m => { const r = reports[m]; return `<div class="rep-row ${m === D.month ? 'on' : ''}">
-      <span class="m">${esc(m)}</span>${pill(r)}<span class="d">${r.status === 'closed' && r.closedAt ? 'הופץ ' + fmtDate(r.closedAt) : r.updatedAt ? 'עודכן ' + fmtDate(r.updatedAt) : ''}</span>
-      ${m === D.month ? '<span class="hint">פתוח עכשיו</span>' : `<button class="btn small" data-open="${esc(m)}">פתיחה</button>`}
-      ${canAll() ? `<button class="btn del" title="מחיקת הדוח" data-rmrep="${esc(m)}">✕</button>` : ''}</div>`; }).join('')}</div>` : '<div class="hint">כל שינוי נשמר אוטומטית כדוח של החודש שנבחר.</div>'}
+    <p class="rp-steps">דוח אחד לכל חודש: <span class="pill draft">טיוטה</span> ← <span class="pill prep">בהכנה</span> ← <span class="pill ready">מוכן להפצה</span> ← <span class="pill closed">✓ הופץ</span></p>
+    <div class="rp-cur">
+      <div class="t"><b>${esc(D.month)}</b><span class="pill ${st.cls}">${st.l}</span><span class="spacer"></span><span class="sub">${esc(sub)}</span></div>
+      <div class="rp-prog">${prog}</div>
+      <div class="rp-act">${act}</div>
+    </div>
+    ${months.length ? `<div class="hint" style="margin-bottom:6px">דוחות קודמים</div><div class="rep-list">${months.map(m => { const r = reports[m], s3 = repStatus(fillBranches(clone(r))); return `<div class="rep-row">
+      <span class="m">${esc(m)}</span><span class="pill ${s3.cls}">${s3.l}</span>${dots(r)}
+      <span class="d">${s3.k === 'closed' && r.closedAt ? fmtDate(r.closedAt) : r.updatedAt ? 'עודכן ' + fmtDate(r.updatedAt) : ''}</span>
+      <button class="btn small" data-open="${esc(m)}">פתיחה</button>
+      ${canAll() ? `<button class="btn del" title="מחיקת הדוח" data-rmrep="${esc(m)}">✕</button>` : ''}</div>`; }).join('')}</div>` : ''}
   </section>`;
 }
 function openReport(m) { save(); D = clone(reports[m]); renderForm(); save(); renderPreview(); toast('נפתח הדוח של ' + m); }
@@ -327,7 +370,8 @@ function switchMonth(m) {
 }
 function closeReport() { D.status = 'closed'; D.closedAt = Date.now(); renderForm(); save(); toast('✓ הדוח של ' + D.month + ' סומן כסגור והופץ'); }
 function reportAction(t) {
-  if (t.dataset.open) openReport(t.dataset.open);
+  if (t.dataset.share) distribute(t);
+  else if (t.dataset.open) openReport(t.dataset.open);
   else if (t.dataset.close && canAll()) { if (confirm('לסמן את הדוח של ' + D.month + ' כסגור והופץ? אחרי זה הוא יינעל לעריכה.')) closeReport(); }
   else if (t.dataset.reopen && canAll()) { D.status = 'draft'; delete D.closedAt; renderForm(); save(); toast('הדוח פתוח שוב לעריכה'); }
   else if (t.dataset.rmrep && canAll()) {
@@ -477,7 +521,7 @@ $('#form').addEventListener('change', async e => {
 });
 $('#form').addEventListener('click', e => {
   if (e.target.closest('[data-openusers]')) return openUsers();
-  const r = e.target.closest('[data-open],[data-rmrep],[data-close],[data-reopen]'); if (r) return reportAction(r);
+  const r = e.target.closest('[data-open],[data-rmrep],[data-close],[data-reopen],[data-share]'); if (r) return reportAction(r);
   const t = e.target.closest('[data-add],[data-del],[data-img],[data-rmimg]'); if (!t) return;
   if (D.status === 'closed') return;
   const sec = t.closest('[data-scope]'); if (sec && sec.classList.contains('ro')) return;
