@@ -84,11 +84,12 @@ dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
   header.top h1 { font-size: 16px; margin: 0; }
   .status { min-width: 0; font-size: 11px; }
   header.top { flex-wrap: nowrap; }
-  header.top h1 { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header.top h1 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  header.top .spacer { display: none; }
   header.top .status { display: none; }
   .m-only { display: inline-flex; align-items: center; justify-content: center; }
   #menuBtn { width: 40px; height: 38px; padding: 0; font-size: 20px; }
-  #pdfQuick { height: 38px; }
+  #pdfQuick, #jpgQuick { height: 38px; padding: 0 12px; }
   /* the full menu becomes a sheet that slides up from the bottom */
   .backdrop { display: block; position: fixed; inset: 0; background: rgba(8,20,40,.45); z-index: 20; opacity: 0; pointer-events: none; transition: opacity .2s; }
   .actions { position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; flex-direction: column; align-items: stretch; gap: 8px;
@@ -125,9 +126,10 @@ dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
 </head>
 <body>
 <header class="top">
-  <h1>עורך הסיכום החודשי <span>תאו"ל</span></h1>
+  <h1>דוח חודשי <span>תאו"ל</span></h1>
   <span class="status" id="status"></span>
   <span class="spacer"></span>
+  <button class="btn m-only" id="jpgQuick">⬇ JPG</button>
   <button class="btn gold m-only" id="pdfQuick">⬇ PDF</button>
   <button class="btn ghost m-only" id="menuBtn" aria-label="תפריט">☰</button>
   <div class="backdrop" id="backdrop"></div>
@@ -178,8 +180,19 @@ let D, userImgs = {}, view = 'one', saveTimer = null, renderTimer = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
+const ROLE = 'רמ"ח תאו"ל'; // fixed role under the head-of-department note
 const FOOTER = 'מחלקת תאו"ל | מצ"ד | זרוע הים'; // fixed bottom line
 const HEB_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+// month picker: two months back to two months ahead
+function monthOptions() {
+  const now = new Date(), out = [];
+  for (let k = -2; k <= 2; k++) { const d = new Date(now.getFullYear(), now.getMonth() + k, 1); out.push(HEB_MONTHS[d.getMonth()] + ' ' + d.getFullYear()); }
+  return out;
+}
+function monthSelect() {
+  const opts = monthOptions(); if (D.month && !opts.includes(D.month)) opts.unshift(D.month);
+  return `<label class="f"><span>חודש</span><select class="in" data-p="month">${opts.map(m => `<option ${m === D.month ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>`;
+}
 const thisMonth = () => { const d = new Date(); return HEB_MONTHS[d.getMonth()] + ' ' + d.getFullYear(); };
 // an empty report: branch names, icons, colors and header images stay, all texts are empty
 function blank() {
@@ -237,7 +250,7 @@ function renderForm() {
   D.heroImages = (D.heroImages || []).filter(k => allImgs()[k]);
   const imgs = allImgs();
   let h = `<section class="card"><h2>כללי</h2>
-    <div class="row">${field('חודש', 'month', { ph: 'למשל: דצמבר 2026' })}${field('שם המחלקה', 'department')}</div>
+    <div class="row">${monthSelect()}${field('שם המחלקה', 'department')}</div>
   </section>`;
   h += `<section class="card"><h2>תמונות הכותרת <span class="hint">לחיצה בוחרת / מבטלת, עד 2. הסדר: 1 משמאל, 2 באמצע</span></h2>
     <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''}" data-img="${esc(k)}">
@@ -247,7 +260,7 @@ function renderForm() {
     </div></section>`;
   h += `<section class="card"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
     ${field('כותרת', 'intro.title')}${field('טקסט', 'intro.text', { area: true, rows: 4, ph: 'כמה משפטים לפתיחה' })}
-    <div class="row">${field('חתימה (שם) – אופציונלי', 'intro.signer')}${field('תפקיד – אופציונלי', 'intro.role')}</div></section>`;
+    <div class="row">${field('חתימה (שם) – אופציונלי', 'intro.signer')}<label class="f"><span>תפקיד</span><input type="text" value="${esc(ROLE)}" disabled></label></div></section>`;
   D.branches.forEach((b, bi) => {
     h += `<section class="card"><h2><span class="dot" style="background:${esc(b.color)}"></span>${esc(b.name)}</h2>
       <div class="branch-head">${field('שם הענף', `branches.${bi}.name`)}
@@ -323,7 +336,7 @@ function shrink(file) {
 const pv = $('#pv'), wrap = $('#pvWrap');
 function buildDoc(mode) {
   const imgs = allImgs();
-  const data = Object.assign(clone(D), { sample: false, footer: FOOTER, heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
+  const data = Object.assign(clone(D), { sample: false, footer: FOOTER, intro: Object.assign({}, D.intro, { role: ROLE }), heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
   const full = x => String(x ?? '').trim() !== '';
   data.branches.forEach(b => { b.points = (b.points || []).filter(full); b.next = (b.next || []).filter(full); });
   data.upcoming = (data.upcoming || []).filter(e => full(e.date) || full(e.text));
@@ -511,6 +524,7 @@ $('#menuBtn').onclick = () => menu(true);
 $('#backdrop').onclick = () => menu(false);
 $('#actions').addEventListener('click', e => { if (e.target.closest('button, label')) setTimeout(() => menu(false), 50); });
 $('#pdfQuick').onclick = e => exportAs('pdf', e.currentTarget);
+$('#jpgQuick').onclick = e => exportAs('jpg', e.currentTarget);
 
 // phone: switch between the form and the preview
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
