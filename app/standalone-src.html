@@ -104,6 +104,11 @@ body.gated > header, body.gated > main, body.gated > nav { visibility: hidden; }
 .gate .reg input, .gate .reg select { font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; }
 .gate .row2 { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 section.ro { background: #f6f7f9; }
+.viewas { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.viewas select { font: inherit; font-weight: 600; padding: 5px 8px; border-radius: 8px; border: 1px solid #E0B44C; color: #8A5A00; background: #FFF8E6; max-width: 210px; }
+.va-bar { display: none; position: sticky; top: 0; z-index: 6; background: #FFF3D6; color: #6B4600; border-bottom: 2px solid #E0B44C; padding: 8px 14px; font-weight: 600; font-size: 14px; align-items: center; gap: 10px; flex-wrap: wrap; }
+body.viewing-as .va-bar { display: flex; }
+.va-bar .btn { margin-inline-start: auto; }
 /* settings dialog */
 #setDlg { padding: 0; width: 560px; max-width: 94vw; max-height: 88vh; }
 #setDlg[open] { display: flex; flex-direction: column; }
@@ -226,6 +231,7 @@ fieldset.locked:disabled { opacity: .6; }
   <div class="backdrop" id="backdrop"></div>
   <div class="actions" id="actions">
   <div class="sheet-h">פעולות</div>
+  <label class="viewas" id="viewAsWrap" style="display:none">👁️ הצג כ:<select id="viewAs"></select></label>
   <button class="btn ghost" id="distBtn" title="שליחת קובץ ה-PDF של הדוח ב-WhatsApp">📤 הפצת הדוח ב-WhatsApp</button>
   <button class="btn ghost" id="askBtn" title="בקשה ב-WhatsApp למלא את הדוח של חודש מסוים">📝 בקשת מילוי ב-WhatsApp</button>
   <button class="btn ghost" id="shareBtn" title="שיתוף האתר ב-WhatsApp עם הסבר איך ממלאים">📣 שיתוף האפליקציה</button>
@@ -238,6 +244,7 @@ fieldset.locked:disabled { opacity: .6; }
   <button class="btn gold" id="pdfBtn" title="הורדת הגרסה שבתצוגה כקובץ PDF">⬇ PDF</button>
   </div>
 </header>
+<div class="va-bar" id="vaBar"><span id="vaText"></span><span class="hint" style="color:#8A5A00">שינויים במצב הזה לא נשמרים.</span><button class="btn small" id="vaExit">חזרה למנהל</button></div>
 <main>
   <div class="form" id="form"></div>
   <div class="preview">
@@ -311,6 +318,7 @@ function notifyAdmin(d) {
 }
 const ROLES = { ramach: 'רמ"ח – עורך את כל הדוח', raan: 'רע"ן – עורך את הענף שלו' };
 let perm = { admin: false, role: null, branch: null };
+let realPerm = null; // the admin's own permissions while "view as" is on
 const canAll = () => !cloud.on || perm.admin || perm.role === 'ramach';
 const canPart = k => canAll() || k === 'b' + perm.branch;
 const branchNames = () => SETTINGS.branches.map(b => b.name);
@@ -433,6 +441,7 @@ function load() {
 }
 function save() {
   clearTimeout(saveTimer);
+  if (realPerm) { $('#status').textContent = '👁️ תצוגה בלבד – לא נשמר'; return; }
   try {
     D.updatedAt = Date.now(); stamp(D); reports[D.month] = clone(D);
     store.set(LS_DATA, JSON.stringify(D)); store.set(LS_IMGS, JSON.stringify(userImgs)); store.set(LS_REPORTS, JSON.stringify(reports));
@@ -1050,7 +1059,38 @@ async function pullSettings() {
   const d = await cloud.fs.getDoc(cloud.fs.doc(cloud.db, 'settings', 'main'));
   if (d.exists()) { try { const S = JSON.parse(d.data().data); if (Array.isArray(S.branches)) { SETTINGS = fillSettings(S); store.set(LS_SETTINGS, JSON.stringify(S)); } } catch (e) {} }
 }
+// ---------- view as (admin only, display only) ----------
+function viewAsOptions() {
+  const sel = $('#viewAs'), cur = sel.value;
+  const users = cloud.users.filter(u => u.status === 'approved').sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
+  sel.innerHTML = '<option value="">— עצמי (מנהל) —</option><optgroup label="לפי תפקיד"><option value="r:ramach">רמ"ח</option>'
+    + branchNames().map((n, i) => `<option value="r:raan:${i}">רע"ן ${esc(n)}</option>`).join('') + '</optgroup>'
+    + (users.length ? '<optgroup label="לפי משתמש">' + users.map(u => `<option value="u:${esc(u.id)}">${esc(u.name || u.email)}</option>`).join('') + '</optgroup>' : '');
+  sel.value = cur;
+}
+function viewAs(v) {
+  if (!v) {
+    if (realPerm) { perm = realPerm; realPerm = null; }
+    if (reports[D.month]) D = clone(reports[D.month]); // drop anything typed while viewing
+    document.body.classList.remove('viewing-as'); $('#viewAs').value = '';
+  } else {
+    if (!realPerm) { save(); realPerm = Object.assign({}, perm); }
+    let p, label;
+    if (v.startsWith('u:')) { const u = cloud.users.find(x => x.id === v.slice(2)) || {}; p = { role: u.role, branch: u.branch ?? null }; label = (u.name || u.email) + ' (' + (u.role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + (branchNames()[u.branch] || '')) + ')'; }
+    else { const [, role, b] = v.split(':'); p = { role, branch: b === undefined ? null : +b }; label = role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + branchNames()[+b]; }
+    perm = Object.assign({ admin: false }, p);
+    $('#vaText').textContent = '👁️ מוצג כ: ' + label + ' – כך הוא רואה את האתר';
+    document.body.classList.add('viewing-as');
+  }
+  refreshUsers(); renderForm(); renderPreview();
+  $('#status').textContent = realPerm ? '👁️ תצוגה בלבד – לא נשמר' : '';
+}
+$('#viewAs').onchange = e => viewAs(e.target.value);
+$('#vaExit').onclick = () => viewAs('');
 function refreshUsers() {
+  const isAdmin = !!(realPerm || perm).admin && cloud.on;
+  $('#viewAsWrap').style.display = isAdmin ? '' : 'none';
+  if (isAdmin) viewAsOptions();
   $('#setBtn').style.display = canSettings() ? '' : 'none';
   const pend = cloud.users.filter(u => u.status === 'pending').length, b = $('#usersBadge');
   b.textContent = pend; b.style.display = pend ? '' : 'none';
