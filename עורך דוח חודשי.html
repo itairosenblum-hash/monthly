@@ -300,15 +300,15 @@ const ASSETS = {"fonts":{"hebrew":"data:font/woff2;base64,d09GMgABAAAAAC8EABQAAA
 // Firebase project monthly-7ebbd. Set to null to turn sign-in off (reports then stay only on the device).
 const FIREBASE = { apiKey: "AIzaSyCNn9gCpHlBrPBMJFAW_LExCmRAOqCZKxM", authDomain: "monthly-7ebbd.firebaseapp.com", projectId: "monthly-7ebbd", storageBucket: "monthly-7ebbd.firebasestorage.app", messagingSenderId: "730695260786", appId: "1:730695260786:web:26fe993491ba2cfa0ec0eb" };
 const FB_VER = '13.4.0';
-// email to the admin when someone asks for access (FormSubmit, no account needed). Holds the private alias FormSubmit
-// gives after activation, so the admin's address is not in the code. null = no email.
-const NOTIFY_ALIAS = null;
+// email to the admin when someone asks for access: a small Google Apps Script web app (notify/apps-script.gs)
+// sends it from the admin's own Gmail to themselves. null = no email.
+const NOTIFY_URL = null;
 function notifyAdmin(d) {
-  if (!NOTIFY_ALIAS) return;
+  if (!NOTIFY_URL) return;
   const role = d.role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + (branchNames()[d.branch] || '');
-  fetch('https://formsubmit.co/ajax/' + NOTIFY_ALIAS, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ _subject: 'בקשת הרשאה חדשה לדוח החודשי: ' + d.name, _template: 'table', _captcha: 'false',
-      'שם': d.name, 'מייל': d.email, 'תפקיד': role, 'לאישור': SITE }) }).catch(() => {});
+  // text/plain + no-cors: Apps Script accepts it without a CORS preflight
+  fetch(NOTIFY_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ name: d.name, email: d.email, role, site: SITE }) }).catch(() => {});
 }
 const ROLES = { ramach: 'רמ"ח – עורך את כל הדוח', raan: 'רע"ן – עורך את הענף שלו' };
 let perm = { admin: false, role: null, branch: null };
@@ -1118,6 +1118,7 @@ function gateScreen(user, p) {
 
 async function cloudInit() {
   document.body.classList.add('gated');
+  loadSettings(); // the access request screen lists the branches before anything else is loaded
   const btn = $('#gateBtn'); btn.disabled = true; gateMsg('טוען…');
   try {
     const base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
