@@ -1,0 +1,18 @@
+rules_version = '2';
+// Firestore rules for the monthly report editor.
+// Only the Google accounts listed below can read or change reports.
+// Paste this into Firebase console > Firestore Database > Rules > Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'REPLACE_WITH_ALLOWED@gmail.com'
+        ];
+    }
+    match /reports/{month} {
+      allow read, write: if allowed();
+    }
+  }
+}
