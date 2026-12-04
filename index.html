@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -50,7 +50,12 @@ main { flex: 1; display: flex; min-height: 0; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: #fff; padding: 5px 12px; cursor: pointer; }
 .seg button.on { background: var(--navy); color: #fff; }
-.pv-wrap { flex: 1; overflow: auto; position: relative; }
+.pv-wrap { flex: 1; overflow: auto; position: relative; touch-action: pan-x pan-y; }
+.zoom { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 8px; padding: 1px; }
+.zoom button { border: 0; background: none; font: inherit; font-weight: 700; min-width: 28px; height: 26px; border-radius: 6px; cursor: pointer; color: var(--navy); }
+.zoom button:hover { background: #eef0f3; }
+.zoom span { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+html, body { touch-action: pan-x pan-y; }
 .pv-wrap iframe { border: 0; transform-origin: top right; position: absolute; top: 0; right: 0; width: 860px; background: transparent; }
 
 section.card { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
@@ -219,6 +224,7 @@ fieldset.locked:disabled { opacity: .6; }
     <div class="pv-bar">
       <b>תצוגה מקדימה</b>
       <span class="seg"><button data-v="one" class="on">עמוד אחד</button><button data-v="two">שני עמודים</button></span>
+      <span class="zoom" title="זום לתצוגה המקדימה (גם צביטה בטלפון, או Ctrl + גלגלת)"><button id="zOut" aria-label="הקטנה">−</button><span id="zVal">100%</span><button id="zIn" aria-label="הגדלה">+</button><button id="zFit" title="התאמה לרוחב">⤢</button></span>
       <span class="spacer"></span>
       <span class="hint" id="fitInfo"></span>
     </div>
@@ -525,7 +531,8 @@ function buildDoc(mode) {
 function renderPreview() {
   clearTimeout(renderTimer);
   const y = wrap.scrollTop;
-  pv.onload = () => setTimeout(() => { markPages(); fitPreview(); wrap.scrollTop = y; showFit(); }, 300);
+  pv.onload = () => setTimeout(() => {
+    try { const d = pv.contentDocument; if (!d.__zoom) { d.__zoom = 1; zoomGestures(d, x => pv.getBoundingClientRect().left + x * pvScale(), y => pv.getBoundingClientRect().top + y * pvScale()); } } catch (e) {} markPages(); fitPreview(); wrap.scrollTop = y; showFit(); }, 300);
   pv.srcdoc = buildDoc(view);
 }
 function markPages() {
@@ -541,14 +548,50 @@ function markPages() {
   });
   const info = $('#fitInfo'); if (info) info.textContent = pages.length + ' עמודים · הקו האדום מסמן מעבר עמוד';
 }
+// zoom applies only to the preview: zoom = 1 means "fit to width"
+let zoom = 1;
+function setZoom(z, cx, cy) {
+  const old = zoom; zoom = Math.max(0.5, Math.min(4, z)); if (Math.abs(zoom - old) < 0.001) return;
+  // keep the point under the fingers / mouse in place
+  const r = wrap.getBoundingClientRect(), px = cx ?? r.left + r.width / 2, py = cy ?? r.top + r.height / 2;
+  const ox = wrap.scrollLeft + (px - r.left), oy = wrap.scrollTop + (py - r.top), k = zoom / old;
+  fitPreview();
+  wrap.scrollLeft = ox * k - (px - r.left); wrap.scrollTop = oy * k - (py - r.top);
+}
+$('#zIn').onclick = () => setZoom(zoom * 1.25);
+$('#zOut').onclick = () => setZoom(zoom / 1.25);
+$('#zFit').onclick = () => { zoom = 1; fitPreview(); wrap.scrollTop = 0; wrap.scrollLeft = 0; };
+function zoomGestures(target, mx, my) {
+  target.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return; e.preventDefault();
+    setZoom(zoom * Math.exp(-e.deltaY / 300), mx(e.clientX), my(e.clientY));
+  }, { passive: false });
+  let pinch = null;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  target.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = { d: dist(e.touches), z: zoom }; }, { passive: true });
+  target.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return; e.preventDefault();
+    const t = e.touches, cx = mx((t[0].clientX + t[1].clientX) / 2), cy = my((t[0].clientY + t[1].clientY) / 2);
+    setZoom(pinch.z * dist(t) / pinch.d, cx, cy);
+  }, { passive: false });
+  target.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+  target.addEventListener('gesturestart', e => e.preventDefault());
+}
+// the page itself never zooms (iOS ignores user-scalable=no)
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !e.target.closest('#pvWrap')) e.preventDefault(); }, { passive: false });
+zoomGestures(wrap, x => x, y => y);
+// inside the iframe, positions are relative to the scaled frame
+const pvScale = () => pv.getBoundingClientRect().width / 860;
 function fitPreview() {
   if (wrap.clientWidth < 50) return; // preview hidden (phone, edit tab)
-  const s =Math.min(1, (wrap.clientWidth - 8) / 860);
+  const s = Math.min(1, (wrap.clientWidth - 8) / 860) * zoom;
+  $('#zVal').textContent = Math.round(zoom * 100) + '%';
   pv.style.transform = `scale(${s})`;
   let h = 1200; try { h = pv.contentDocument.documentElement.scrollHeight; } catch (e) {}
   pv.style.height = h + 'px';
   let filler = wrap.querySelector('.filler'); if (!filler) { filler = document.createElement('div'); filler.className = 'filler'; wrap.appendChild(filler); }
-  filler.style.height = h * s + 'px';
+  filler.style.height = h * s + 'px'; filler.style.width = Math.max(0, 860 * s) + 'px';
 }
 function showFit() {
   if (view !== 'one') return;
