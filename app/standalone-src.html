@@ -180,7 +180,7 @@ let D, userImgs = {}, view = 'one', saveTimer = null, renderTimer = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
-const ROLE = 'רמ"ח תאו"ל'; // fixed role under the head-of-department note
+const ROLE = 'ראש מחלקת תאו"ל'; // fixed role under the head-of-department note
 const FOOTER = 'מחלקת תאו"ל | מצ"ד | זרוע הים'; // fixed bottom line
 const HEB_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
 // month picker: two months back to two months ahead
