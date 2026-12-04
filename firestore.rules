@@ -1,18 +1,36 @@
 rules_version = '2';
 // Firestore rules for the monthly report editor.
-// Only the Google accounts listed below can read or change reports.
-// Paste this into Firebase console > Firestore Database > Rules > Publish.
+// Paste into Firebase console > Firestore Database > Rules > Publish.
+// ADMIN: replace the address below with the admin's Gmail (kept out of the public repo).
+//   admin      - sees and edits everything, approves requests (users collection)
+//   ramach     - approved, edits the whole report
+//   raan       - approved, sees everything, edits only branch b<branch>
 service cloud.firestore {
   match /databases/{database}/documents {
-    function allowed() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() in [
-          'REPLACE_WITH_ALLOWED@gmail.com'
-        ];
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function isAdmin() { return signedIn() && request.auth.token.email.lower() in ['ADMIN@gmail.com']; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function approved() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && me().status == 'approved'; }
+    function fullEditor() { return isAdmin() || (approved() && me().role == 'ramach'); }
+    function branchEditor() { return approved() && me().role == 'raan'; }
+    function myBranch() { return 'b' + string(me().branch); }
+
+    match /users/{uid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list, update, delete: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role in ['ramach', 'raan'];
     }
+
     match /reports/{month} {
-      allow read, write: if allowed();
+      allow read, create: if isAdmin() || approved();
+      allow delete: if fullEditor();
+      allow update: if fullEditor()
+        || (branchEditor()
+            && resource.data.get('status', 'draft') != 'closed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([myBranch(), myBranch() + 'At', 'updatedAt', 'by']));
     }
   }
 }

@@ -94,6 +94,18 @@ body.gated > header, body.gated > main, body.gated > nav { visibility: hidden; }
 .gate .gbtn:disabled { opacity: .6; cursor: default; }
 .gate .err { color: var(--bad); font-weight: 600; }
 .gate .who { font-size: 13px; color: #777; margin-top: 12px; }
+.gate .reg { text-align: right; display: grid; gap: 10px; margin: 6px 0 14px; }
+.gate .reg label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: #333; }
+.gate .reg input, .gate .reg select { font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; }
+.gate .row2 { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+section.ro { background: #f6f7f9; }
+section.ro h2::after { content: 'צפייה בלבד'; font-size: 12px; font-weight: 600; color: #777; background: #e6e8ec; border-radius: 20px; padding: 2px 10px; margin-inline-start: auto; }
+section.mine { box-shadow: 0 0 0 2px var(--gold); }
+.users .u-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 8px 0; border-top: 1px solid #eee; }
+.users .u-row:first-of-type { border-top: 0; }
+.users .u-name { font-weight: 700; } .users .u-mail { color: #777; font-size: 13px; direction: ltr; }
+.users select { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid #ccc; }
+.users .pill.pend { background: #FFF3D6; color: #8A5A00; } .users .pill.rej { background: #FBE3E3; color: #9B1C1C; }
 .gate .link { background: none; border: 0; color: var(--navy); text-decoration: underline; cursor: pointer; font: inherit; }
 dialog { border: 0; border-radius: 14px; padding: 22px 26px; max-width: 480px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
 dialog h3 { margin: 0 0 10px; color: var(--navy); }
@@ -200,6 +212,7 @@ fieldset.locked:disabled { opacity: .6; }
   <h2>דוח חודשי – מחלקת תאו"ל</h2>
   <p id="gateMsg">כדי להיכנס לעורך צריך להתחבר עם חשבון Google מורשה.</p>
   <button class="gbtn" id="gateBtn"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>התחברות עם Google</button>
+  <div id="gateForm"></div>
   <div class="who" id="gateWho"></div>
 </div></div>
 <dialog id="printHelp">
@@ -224,7 +237,12 @@ fieldset.locked:disabled { opacity: .6; }
 // Firebase project monthly-7ebbd. Set to null to turn sign-in off (reports then stay only on the device).
 const FIREBASE = { apiKey: "AIzaSyCNn9gCpHlBrPBMJFAW_LExCmRAOqCZKxM", authDomain: "monthly-7ebbd.firebaseapp.com", projectId: "monthly-7ebbd", storageBucket: "monthly-7ebbd.firebasestorage.app", messagingSenderId: "730695260786", appId: "1:730695260786:web:26fe993491ba2cfa0ec0eb" };
 const FB_VER = '13.4.0';
-const cloud = { on: false, db: null, fs: null, auth: null, mod: null, user: null, timers: {} };
+const ROLES = { ramach: 'רמ"ח – עורך את כל הדוח', raan: 'רע"ן – עורך את הענף שלו' };
+let perm = { admin: false, role: null, branch: null };
+const canAll = () => !cloud.on || perm.admin || perm.role === 'ramach';
+const canPart = k => canAll() || k === 'b' + perm.branch;
+const branchNames = () => ASSETS.sample.branches.map(b => b.name);
+const cloud = { users: [], remote: new Set(), on: false, db: null, fs: null, auth: null, mod: null, user: null, timers: {} };
 const LS_REPORTS = 'taol-monthly-reports', LS_DATA = 'taol-monthly-data', LS_IMGS = 'taol-monthly-images', LS_HELP = 'taol-monthly-nohelp';
 const ICONS = { box: 'ארגז', truck: 'משאית', shield: 'מגן', check: 'לוח בדיקה' };
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, v) };
@@ -245,11 +263,12 @@ function reportsCard() {
   return `<section class="card reports"><h2>הדוחות שלי</h2>
     <div class="cur"><b>${esc(D.month)}</b>${pill(D)}${closed && D.closedAt ? `<span class="hint">הופץ ב-${fmtDate(D.closedAt)}</span>` : ''}
       <span class="spacer"></span>
-      ${closed ? '<button class="btn small" data-reopen="1">🔓 פתיחה מחדש לעריכה</button>' : '<button class="btn small" data-close="1">✓ סימון: סגור והופץ</button>'}</div>
+      ${!canAll() ? '' : closed ? '<button class="btn small" data-reopen="1">🔓 פתיחה מחדש לעריכה</button>' : '<button class="btn small" data-close="1">✓ סימון: סגור והופץ</button>'}</div>
+    ${canAll() ? '' : `<div class="hint" style="margin:-4px 0 10px">אתה עורך את <b>${esc(branchNames()[perm.branch] || '')}</b>. שאר חלקי הדוח מוצגים לצפייה בלבד.</div>`}
     ${months.length ? `<div class="hint" style="margin-bottom:6px">דוחות שנשמרו במכשיר הזה:</div><div class="rep-list">${months.map(m => { const r = reports[m]; return `<div class="rep-row ${m === D.month ? 'on' : ''}">
       <span class="m">${esc(m)}</span>${pill(r)}<span class="d">${r.status === 'closed' && r.closedAt ? 'הופץ ' + fmtDate(r.closedAt) : r.updatedAt ? 'עודכן ' + fmtDate(r.updatedAt) : ''}</span>
       ${m === D.month ? '<span class="hint">פתוח עכשיו</span>' : `<button class="btn small" data-open="${esc(m)}">פתיחה</button>`}
-      <button class="btn del" title="מחיקת הדוח" data-rmrep="${esc(m)}">✕</button></div>`; }).join('')}</div>` : '<div class="hint">כל שינוי נשמר אוטומטית כדוח של החודש שנבחר.</div>'}
+      ${canAll() ? `<button class="btn del" title="מחיקת הדוח" data-rmrep="${esc(m)}">✕</button>` : ''}</div>`; }).join('')}</div>` : '<div class="hint">כל שינוי נשמר אוטומטית כדוח של החודש שנבחר.</div>'}
   </section>`;
 }
 function openReport(m) { save(); D = clone(reports[m]); renderForm(); save(); renderPreview(); toast('נפתח הדוח של ' + m); }
@@ -262,9 +281,9 @@ function switchMonth(m) {
 function closeReport() { D.status = 'closed'; D.closedAt = Date.now(); renderForm(); save(); toast('✓ הדוח של ' + D.month + ' סומן כסגור והופץ'); }
 function reportAction(t) {
   if (t.dataset.open) openReport(t.dataset.open);
-  else if (t.dataset.close) { if (confirm('לסמן את הדוח של ' + D.month + ' כסגור והופץ? אחרי זה הוא יינעל לעריכה.')) closeReport(); }
-  else if (t.dataset.reopen) { D.status = 'draft'; delete D.closedAt; renderForm(); save(); toast('הדוח פתוח שוב לעריכה'); }
-  else if (t.dataset.rmrep) {
+  else if (t.dataset.close && canAll()) { if (confirm('לסמן את הדוח של ' + D.month + ' כסגור והופץ? אחרי זה הוא יינעל לעריכה.')) closeReport(); }
+  else if (t.dataset.reopen && canAll()) { D.status = 'draft'; delete D.closedAt; renderForm(); save(); toast('הדוח פתוח שוב לעריכה'); }
+  else if (t.dataset.rmrep && canAll()) {
     const m = t.dataset.rmrep; if (!confirm('למחוק את הדוח של ' + m + ' מהמכשיר? אי אפשר לשחזר אותו.')) return;
     delete reports[m]; store.set(LS_REPORTS, JSON.stringify(reports)); cloudDelete(m);
     if (m === D.month) { const rest = Object.keys(reports).sort((a, b) => monthIndex(b) - monthIndex(a)); D = rest.length ? clone(reports[rest[0]]) : clone(ASSETS.sample); D.sample = false; store.set(LS_DATA, JSON.stringify(D)); renderPreview(); }
@@ -314,7 +333,7 @@ function load() {
 function save() {
   clearTimeout(saveTimer);
   try {
-    D.updatedAt = Date.now(); reports[D.month] = clone(D);
+    D.updatedAt = Date.now(); stamp(D); reports[D.month] = clone(D);
     store.set(LS_DATA, JSON.stringify(D)); store.set(LS_IMGS, JSON.stringify(userImgs)); store.set(LS_REPORTS, JSON.stringify(reports));
     $('#status').textContent = cloud.on ? '✓ נשמר' : '✓ נשמר בדפדפן'; cloudPush(D.month);
   }
@@ -345,23 +364,23 @@ function renderForm() {
   D.heroImages = (D.heroImages || []).filter(k => allImgs()[k]);
   const imgs = allImgs();
   const closed = D.status === 'closed';
-  let h = reportsCard();
+  let h = (perm.admin && cloud.on ? usersCard() : '') + reportsCard();
   h += `<section class="card"><h2>כללי</h2>
     <div class="row">${monthSelect()}${field('שם המחלקה', 'department')}</div>
   </section>`;
   h += closed ? `<div class="lock-banner">🔒 הדוח של ${esc(D.month)} סגור והופץ, ולכן אי אפשר לערוך אותו. כדי לשנות משהו לוחצים "פתיחה מחדש לעריכה" למעלה.</div>` : '';
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
-  h += `<section class="card"><h2>תמונות הכותרת <span class="hint">לחיצה בוחרת / מבטלת, עד 2. הסדר: 1 משמאל, 2 באמצע</span></h2>
+  h += `<section class="card" data-scope="all"><h2>תמונות הכותרת <span class="hint">לחיצה בוחרת / מבטלת, עד 2. הסדר: 1 משמאל, 2 באמצע</span></h2>
     <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''}" data-img="${esc(k)}">
       ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${userImgs[k] ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button>` : ''}
       <img src="${imgs[k]}"><div class="cap">${esc(k.replace(/^images\//, ''))}</div></div>`; }).join('')}
       <label class="img upload">+ העלאת תמונה<br>JPG / PNG<input type="file" id="upload" accept="image/*" multiple hidden></label>
     </div></section>`;
-  h += `<section class="card"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
+  h += `<section class="card" data-scope="all"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
     ${field('כותרת', 'intro.title')}${field('טקסט', 'intro.text', { area: true, rows: 4, ph: 'כמה משפטים לפתיחה' })}
     <div class="row">${field('חתימה (שם) – אופציונלי', 'intro.signer')}<label class="f"><span>תפקיד</span><input type="text" value="${esc(ROLE)}" disabled></label></div></section>`;
   D.branches.forEach((b, bi) => {
-    h += `<section class="card"><h2><span class="dot" style="background:${esc(b.color)}"></span>${esc(b.name)}</h2>
+    h += `<section class="card" data-scope="b${bi}"><h2><span class="dot" style="background:${esc(b.color)}"></span>${esc(b.name)}</h2>
       <div class="branch-head">${field('שם הענף', `branches.${bi}.name`)}
         <label class="f"><span>סמל</span><select class="in" data-p="branches.${bi}.icon">${Object.entries(ICONS).map(([k, l]) => `<option value="${k}" ${b.icon === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="f"><span>צבע</span><input type="color" data-p="branches.${bi}.color" value="${esc(b.color)}"></label></div>
@@ -370,7 +389,7 @@ function renderForm() {
       <label class="f" style="margin-top:10px"><span>בחודש הבא</span></label>${list(`branches.${bi}.next`, { addLabel: 'פריט', ph: 'מה מתוכנן לחודש הבא' })}
     </section>`;
   });
-  h += `<section class="card"><h2>במבט קדימה – אירועי החודש הבא <span class="hint">אופציונלי, עד 4 מומלץ</span></h2>
+  h += `<section class="card" data-scope="all"><h2>במבט קדימה – אירועי החודש הבא <span class="hint">אופציונלי, עד 4 מומלץ</span></h2>
     <div class="list">${D.upcoming.map((e, i) => `<div class="item">
       <input type="text" class="date" data-p="upcoming.${i}.date" value="${esc(e.date)}" placeholder="08.12">
       <input type="text" data-p="upcoming.${i}.text" value="${esc(e.text)}" placeholder="תיאור האירוע">
@@ -378,6 +397,15 @@ function renderForm() {
     <button class="btn small" data-add="upcoming">+ אירוע</button></div></section>`;
   h += '</fieldset>';
   $('#form').innerHTML = h;
+  // a branch editor (רע"ן) sees everything but edits only their own branch
+  if (!canAll()) {
+    $('#form').querySelectorAll('[data-scope]').forEach(sec => {
+      const mine = sec.dataset.scope === 'b' + perm.branch;
+      sec.classList.toggle('mine', mine); sec.classList.toggle('ro', !mine);
+      if (!mine) sec.querySelectorAll('input, textarea, select, button').forEach(x => x.disabled = true);
+    });
+    const dep = $('[data-p="department"]'); if (dep) dep.disabled = true;
+  }
   $('#form').querySelectorAll('textarea').forEach(autoGrow);
 }
 const autoGrow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
@@ -406,6 +434,7 @@ $('#form').addEventListener('click', e => {
   const r = e.target.closest('[data-open],[data-rmrep],[data-close],[data-reopen]'); if (r) return reportAction(r);
   const t = e.target.closest('[data-add],[data-del],[data-img],[data-rmimg]'); if (!t) return;
   if (D.status === 'closed') return;
+  const sec = t.closest('[data-scope]'); if (sec && sec.classList.contains('ro')) return;
   if (t.dataset.rmimg) {
     e.stopPropagation(); const k = t.dataset.rmimg;
     if (!confirm('להסיר את התמונה ' + k.replace(/^images\//, '') + '?')) return;
@@ -638,7 +667,7 @@ async function distribute(btn) {
       window.open('https://wa.me/?text=' + encodeURIComponent(text + ' (הקובץ ירד – צריך לצרף אותו להודעה)'), '_blank');
       toast('ה-PDF ירד. ב-WhatsApp מצרפים אותו להודעה עם 📎', false, 7000);
     }
-    if (D.status !== 'closed' && confirm('לסמן את הדוח של ' + D.month + ' כסגור והופץ?')) closeReport();
+    if (D.status !== 'closed' && canAll() && confirm('לסמן את הדוח של ' + D.month + ' כסגור והופץ?')) closeReport();
   } catch (e) { console.error(e); toast('ההפצה נכשלה. אפשר להוריד PDF ולשלוח ידנית.', true, 7000); }
   finally { btn.disabled = false; btn.textContent = old; }
 }
@@ -649,7 +678,10 @@ $('#jpgBtn').onclick = e => exportAs('jpg', e.currentTarget);
 // ---------- export / import ----------
 $('#resetBtn').onclick = () => {
   if (!confirm('לנקות את הטופס לחודש חדש? התוכן הנוכחי יימחק (כדאי להוריד PDF קודם).')) return;
-  const m = D.month; D = blank(); D.month = m; renderForm(); save(); renderPreview();
+  const m = D.month;
+  if (!canAll()) { const b = D.branches[perm.branch]; b.headline = ''; b.points = ['', '', '']; b.next = ['']; }
+  else { D = blank(); D.month = m; }
+  renderForm(); save(); renderPreview();
 };
 
 // share the site on WhatsApp, with short instructions for whoever fills in the report
@@ -694,31 +726,181 @@ function start() {
 }
 
 // ---------- cloud ----------
+// A report is stored in Firestore as reports/{month} with separate fields: meta (everything except the branches)
+// and b0, b1, ... (one per branch), each with its own time stamp (metaAt, b0At, ...). That lets several people edit
+// different branches at the same time, and lets the security rules allow a branch editor to change only their branch.
+const LS_SEEN = 'taol-monthly-seen', LS_PERM = 'taol-monthly-perm';
+const isPart = k => /^(meta|b\d+)$/.test(k);
+function partsOf(r) {
+  const { branches, _at, _dirty, updatedAt, ...meta } = r;
+  const o = { meta: JSON.stringify(meta) }; (branches || []).forEach((b, i) => o['b' + i] = JSON.stringify(b)); return o;
+}
+function fromParts(p) {
+  const r = JSON.parse(p.meta); r.branches = [];
+  for (let i = 0; p['b' + i] !== undefined; i++) r.branches.push(JSON.parse(p['b' + i]));
+  return r;
+}
+// mark which parts of the report changed since the last save
+function stamp(r) {
+  const old = reports[r.month], now = Date.now();
+  r._at = Object.assign({}, old && old._at); r._dirty = Object.assign({}, old && old._dirty);
+  const a = partsOf(r), b = old ? partsOf(old) : {};
+  for (const k in a) if (a[k] !== b[k]) { r._at[k] = now; r._dirty[k] = 1; }
+}
 const gateMsg = (t, err) => { const m = $('#gateMsg'); m.textContent = t; m.className = err ? 'err' : ''; };
+const persistReports = () => store.set(LS_REPORTS, JSON.stringify(reports));
 function cloudPush(m) {
   if (!cloud.on || !reports[m]) return;
   clearTimeout(cloud.timers[m]);
-  cloud.timers[m] = setTimeout(() => {
-    const { doc, setDoc } = cloud.fs;
-    setDoc(doc(cloud.db, 'reports', m), { data: JSON.stringify(reports[m]), updatedAt: reports[m].updatedAt || Date.now(), by: cloud.user.email })
-      .then(() => { $('#status').textContent = '✓ נשמר בענן'; })
-      .catch(e => { $('#status').textContent = '⚠ נשמר רק במכשיר'; console.warn(e); });
-  }, 1200);
+  cloud.timers[m] = setTimeout(() => pushNow(m), 1200);
 }
-function cloudDelete(m) { if (cloud.on) cloud.fs.deleteDoc(cloud.fs.doc(cloud.db, 'reports', m)).catch(e => console.warn(e)); }
-// newer copy wins, in both directions
+async function pushNow(m) {
+  const r = reports[m]; if (!r || !r._dirty) return;
+  const exists = cloud.remote.has(m);
+  let keys = Object.keys(r._dirty).filter(isPart);
+  if (exists) keys = keys.filter(canPart);           // existing report: only the parts this user may change
+  else keys = Object.keys(partsOf(r));                 // new report: send all of it
+  if (!keys.length) { r._dirty = {}; persistReports(); return; }
+  const p = partsOf(r), data = { updatedAt: Date.now(), by: cloud.user.email };
+  keys.forEach(k => { data[k] = p[k]; data[k + 'At'] = (r._at && r._at[k]) || Date.now(); });
+  if (keys.includes('meta')) data.status = r.status || 'draft';
+  const { doc, setDoc } = cloud.fs;
+  try {
+    await setDoc(doc(cloud.db, 'reports', m), data, { merge: true });
+    cloud.remote.add(m); keys.forEach(k => delete r._dirty[k]); persistReports();
+    $('#status').textContent = '✓ נשמר בענן';
+  } catch (e) {
+    console.warn(e);
+    $('#status').textContent = '⚠ נשמר רק במכשיר';
+    if (e.code === 'permission-denied') { toast('השינוי לא נשמר בענן: אין לך הרשאה לערוך את החלק הזה. מרענן…', true, 6000); cloudSync().catch(() => {}); }
+  }
+}
+function cloudDelete(m) { if (cloud.on && canAll()) cloud.fs.deleteDoc(cloud.fs.doc(cloud.db, 'reports', m)).then(() => cloud.remote.delete(m)).catch(e => console.warn(e)); }
+// merge the cloud copy into this device, part by part (newer wins; parts I can't edit always come from the cloud)
 async function cloudSync() {
   const { collection, getDocs } = cloud.fs;
   const snap = await getDocs(collection(cloud.db, 'reports'));
-  const remote = {};
-  snap.forEach(d => { try { remote[d.id] = JSON.parse(d.data().data); } catch (e) {} });
-  let changedCur = false;
-  for (const [m, r] of Object.entries(remote)) if (!reports[m] || (r.updatedAt || 0) > (reports[m].updatedAt || 0)) { reports[m] = r; if (m === D.month) changedCur = true; }
-  for (const m of Object.keys(reports)) if (!remote[m] || (reports[m].updatedAt || 0) > (remote[m].updatedAt || 0)) cloudPush(m);
-  store.set(LS_REPORTS, JSON.stringify(reports));
-  if (changedCur) { D = clone(reports[D.month]); D.sample = false; store.set(LS_DATA, JSON.stringify(D)); }
+  let seen = []; try { seen = JSON.parse(store.get(LS_SEEN)) || []; } catch (e) {}
+  const remote = new Set(); let curChanged = false;
+  snap.forEach(d => {
+    const m = d.id, x = d.data(); remote.add(m);
+    let rp = x;
+    if (!x.meta && x.data) { try { const old = JSON.parse(x.data); rp = partsOf(old); Object.keys(rp).forEach(k => rp[k + 'At'] = x.updatedAt || 0); } catch (e) { return; } }
+    if (!rp.meta) return;
+    const loc = reports[m];
+    if (!loc) {
+      const r = fromParts(rp); r._at = {}; r._dirty = {}; r.updatedAt = x.updatedAt || 0;
+      Object.keys(rp).filter(isPart).forEach(k => r._at[k] = rp[k + 'At'] || 0);
+      reports[m] = r; if (m === D.month) curChanged = true; return;
+    }
+    const lp = partsOf(loc), out = Object.assign({}, lp), at = Object.assign({}, loc._at), dirty = Object.assign({}, loc._dirty);
+    let changed = false;
+    for (const k of new Set([...Object.keys(lp), ...Object.keys(rp).filter(isPart)])) {
+      const ra = rp[k + 'At'] || 0, la = at[k] || 0;
+      if (rp[k] === undefined) { if (canPart(k)) dirty[k] = 1; continue; }
+      if (lp[k] === rp[k]) { at[k] = Math.max(ra, la); delete dirty[k]; continue; }
+      if (ra > la || !canPart(k) || !dirty[k]) { out[k] = rp[k]; at[k] = ra; delete dirty[k]; changed = true; }
+    }
+    if (changed) { const r = fromParts(out); r._at = at; r._dirty = dirty; r.updatedAt = Math.max(loc.updatedAt || 0, x.updatedAt || 0); reports[m] = r; if (m === D.month) curChanged = true; }
+    else { loc._at = at; loc._dirty = dirty; }
+  });
+  for (const m of Object.keys(reports)) {
+    if (remote.has(m)) continue;
+    if (seen.includes(m)) { delete reports[m]; if (m === D.month) curChanged = true; continue; } // deleted by someone else
+    reports[m]._dirty = Object.fromEntries(Object.keys(partsOf(reports[m])).map(k => [k, 1]));  // only on this device so far
+  }
+  cloud.remote = remote; store.set(LS_SEEN, JSON.stringify([...remote]));
+  persistReports();
+  for (const m of Object.keys(reports)) if (Object.keys(reports[m]._dirty || {}).length) cloudPush(m);
+  if (curChanged) {
+    if (reports[D.month]) D = clone(reports[D.month]);
+    else { const rest = Object.keys(reports).sort((a, b) => monthIndex(b) - monthIndex(a)); D = rest.length ? clone(reports[rest[0]]) : clone(ASSETS.sample); }
+    D.sample = false; store.set(LS_DATA, JSON.stringify(D));
+  }
+  if (perm.admin) await loadUsers();
   renderForm(); renderPreview();
 }
+
+// ---------- users and approvals ----------
+async function loadUsers() {
+  const { collection, getDocs } = cloud.fs;
+  const s = await getDocs(collection(cloud.db, 'users'));
+  cloud.users = s.docs.map(d => Object.assign({ id: d.id }, d.data()));
+}
+function usersCard() {
+  const order = { pending: 0, approved: 1, rejected: 2 };
+  const U = [...cloud.users].sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3) || String(a.name).localeCompare(String(b.name), 'he'));
+  const pend = U.filter(u => u.status === 'pending').length;
+  const pill = st => st === 'approved' ? '<span class="pill closed">מאושר</span>' : st === 'pending' ? '<span class="pill pend">ממתין לאישור</span>' : '<span class="pill rej">נדחה</span>';
+  const row = u => `<div class="u-row" data-uid="${esc(u.id)}">
+      <span class="u-name">${esc(u.name || '')}</span><span class="u-mail">${esc(u.email || '')}</span>${pill(u.status)}
+      <span class="spacer"></span>
+      <select data-urole>${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${esc(l.split(' –')[0])}</option>`).join('')}</select>
+      <select data-ubranch ${u.role === 'ramach' ? 'disabled' : ''}>${branchNames().map((n, i) => `<option value="${i}" ${+u.branch === i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      ${u.status === 'approved' ? '<button class="btn small" data-uact="approve">שמירה</button><button class="btn small" data-uact="reject">ביטול הרשאה</button>'
+        : u.status === 'pending' ? '<button class="btn small gold" data-uact="approve">✓ אישור</button><button class="btn small" data-uact="reject">דחייה</button>'
+        : '<button class="btn small" data-uact="approve">אישור</button>'}
+      <button class="btn del" title="מחיקת המשתמש מהרשימה" data-uact="remove">✕</button></div>`;
+  return `<section class="card users"><h2>ניהול משתמשים ${pend ? `<span class="pill pend">${pend} ממתינים</span>` : ''}</h2>
+    ${U.length ? U.map(row).join('') : '<div class="hint">עדיין אין בקשות. מי שנכנס לאתר עם Google בפעם הראשונה ממלא בקשת הרשאה, והיא מופיעה כאן.</div>'}
+    <div class="hint" style="margin-top:6px">רמ"ח עורך את כל הדוח. רע"ן עורך רק את הענף שלו ורואה את השאר. אפשר לאשר כמה עורכים לכל ענף.</div></section>`;
+}
+$('#form').addEventListener('change', e => {
+  if (e.target.matches('[data-urole]')) e.target.closest('.u-row').querySelector('[data-ubranch]').disabled = e.target.value === 'ramach';
+});
+$('#form').addEventListener('click', async e => {
+  const b = e.target.closest('[data-uact]'); if (!b || !perm.admin) return;
+  const row = b.closest('.u-row'), uid = row.dataset.uid, u = cloud.users.find(x => x.id === uid) || {};
+  const { doc, updateDoc, deleteDoc } = cloud.fs, ref = doc(cloud.db, 'users', uid);
+  const role = row.querySelector('[data-urole]').value, branch = +row.querySelector('[data-ubranch]').value;
+  try {
+    if (b.dataset.uact === 'approve') { await updateDoc(ref, { status: 'approved', role, branch, decidedAt: Date.now() }); toast('✓ ' + (u.name || u.email) + ' אושר: ' + (role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + branchNames()[branch])); }
+    else if (b.dataset.uact === 'reject') { if (!confirm('לבטל את ההרשאה של ' + (u.name || u.email) + '?')) return; await updateDoc(ref, { status: 'rejected', decidedAt: Date.now() }); toast('ההרשאה בוטלה'); }
+    else if (b.dataset.uact === 'remove') { if (!confirm('למחוק את ' + (u.name || u.email) + ' מהרשימה? הוא יוכל לבקש הרשאה מחדש.')) return; await deleteDoc(ref); toast('נמחק מהרשימה'); }
+    await loadUsers(); renderForm();
+  } catch (err) { toast('הפעולה נכשלה: ' + (err.code || err.message), true); }
+});
+
+// who am I: the admin can list all users; everyone else reads only their own request
+async function loadPerm(user) {
+  try { await loadUsers(); return { admin: true, status: 'approved' }; }
+  catch (e) { if (e.code !== 'permission-denied') throw e; }
+  const { doc, getDoc } = cloud.fs;
+  const d = await getDoc(doc(cloud.db, 'users', user.uid));
+  return d.exists() ? Object.assign({ admin: false }, d.data()) : { admin: false, status: 'none' };
+}
+function gateScreen(user, p) {
+  const box = $('#gateForm'), { signOut } = cloud.mod;
+  const other = '<button class="link" id="otherAcc">כניסה עם חשבון אחר</button>';
+  $('#gateBtn').style.display = 'none';
+  if (p.status === 'none') {
+    gateMsg('זו הכניסה הראשונה שלך. מלא את הפרטים, והבקשה תישלח לאישור ראש המחלקה.');
+    box.innerHTML = `<div class="reg">
+      <label>שם מלא<input id="regName" value="${esc(user.displayName || '')}"></label>
+      <label>תפקיד<select id="regRole">${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${k === 'raan' ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label id="regBranchL">ענף<select id="regBranch">${branchNames().map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('')}</select></label>
+      </div><button class="gbtn" id="regSend">שליחת בקשה</button>`;
+    $('#regRole').onchange = () => $('#regBranchL').style.display = $('#regRole').value === 'raan' ? '' : 'none';
+    $('#regSend').onclick = async () => {
+      const name = $('#regName').value.trim(); if (!name) { gateMsg('צריך למלא שם.', true); return; }
+      const role = $('#regRole').value, data = { name, email: user.email, role, status: 'pending', requestedAt: Date.now() };
+      if (role === 'raan') data.branch = +$('#regBranch').value;
+      $('#regSend').disabled = true;
+      try { const { doc, setDoc } = cloud.fs; await setDoc(doc(cloud.db, 'users', user.uid), data); gateScreen(user, data); }
+      catch (e) { gateMsg('שליחת הבקשה נכשלה: ' + (e.code || e.message), true); $('#regSend').disabled = false; }
+    };
+  } else if (p.status === 'pending') {
+    gateMsg('הבקשה שלך נשלחה וממתינה לאישור ראש המחלקה. אחרי האישור נכנסים מכאן שוב.');
+    const txt = 'היי, שלחתי בקשת הרשאה לעורך הדוח החודשי של מחלקת תאו"ל (' + (p.role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + (branchNames()[p.branch] || '')) + '). אפשר לאשר כאן: ' + SITE;
+    box.innerHTML = `<div class="row2"><button class="gbtn" id="regCheck">🔄 בדיקה אם אושרתי</button><a class="gbtn" style="text-decoration:none;color:inherit" target="_blank" href="https://wa.me/?text=${encodeURIComponent(txt)}">💬 עדכון ב-WhatsApp</a></div>`;
+    $('#regCheck').onclick = () => location.reload();
+  } else {
+    gateMsg('הבקשה של ' + user.email + ' לא אושרה. אפשר לפנות לראש המחלקה.', true); box.innerHTML = '';
+  }
+  $('#gateWho').innerHTML = esc(user.email) + ' · ' + other;
+  $('#otherAcc').onclick = () => signOut(cloud.auth).then(() => location.reload());
+}
+
 async function cloudInit() {
   document.body.classList.add('gated');
   const btn = $('#gateBtn'); btn.disabled = true; gateMsg('טוען…');
@@ -738,36 +920,34 @@ async function cloudInit() {
       gateMsg(/popup-closed|cancelled/.test(e.code) ? 'הכניסה בוטלה. נסו שוב.' : 'הכניסה נכשלה: ' + (e.code || e.message), true); btn.disabled = false;
     }
   };
-  const logout = async () => {
+  $('#logoutBtn').onclick = async () => {
     if (!confirm('להתנתק? הדוחות יימחקו מהמכשיר הזה, ויישארו שמורים בענן.')) return;
-    [LS_REPORTS, LS_DATA, LS_IMGS].forEach(k => localStorage.removeItem(k));
+    [LS_REPORTS, LS_DATA, LS_IMGS, LS_SEEN, LS_PERM].forEach(k => localStorage.removeItem(k));
     await signOut(cloud.auth); location.reload();
   };
-  $('#logoutBtn').onclick = logout;
   let started = false;
   onAuthStateChanged(cloud.auth, async user => {
     cloud.user = user;
-    if (!user) { cloud.on = false; document.body.classList.add('gated'); $('#gateWho').textContent = ''; gateMsg('כדי להיכנס לעורך צריך להתחבר עם חשבון Google מורשה.'); btn.disabled = false; return; }
+    if (!user) { cloud.on = false; document.body.classList.add('gated'); $('#gateWho').textContent = ''; gateMsg('כדי להיכנס לעורך צריך להתחבר עם חשבון Google מורשה.'); btn.style.display = ''; btn.disabled = false; return; }
     gateMsg('בודק הרשאה…'); $('#gateWho').textContent = user.email;
-    try {
-      cloud.on = true;
-      if (!started) { start(); started = true; }
-      await cloudSync();
-    } catch (e) {
-      cloud.on = false;
-      if (e.code === 'permission-denied') {
-        gateMsg('לחשבון ' + user.email + ' אין הרשאה לעורך. בקשו מראש המחלקה להוסיף אותו.', true);
-        $('#gateWho').innerHTML = '<button class="link" id="otherAcc">כניסה עם חשבון אחר</button>';
-        $('#otherAcc').onclick = () => signOut(cloud.auth);
-        return;
-      }
-      // offline: the signed-in user keeps working on this device, sync happens next time
-      if (e.code !== 'unavailable') { gateMsg('שגיאה בבדיקת ההרשאה: ' + (e.code || e.message), true); return; }
+    let p;
+    try { p = await loadPerm(user); store.set(LS_PERM, JSON.stringify(Object.assign({ uid: user.uid }, p))); }
+    catch (e) {
+      // offline: use the permissions remembered from the last time on this device
+      try { const c = JSON.parse(store.get(LS_PERM)); if (c && c.uid === user.uid) p = c; } catch (x) {}
+      if (!p) { gateMsg('לא הצלחתי לבדוק הרשאה: ' + (e.code || e.message) + '. נסו שוב כשיש אינטרנט.', true); return; }
       toast('אין חיבור לענן, עובדים על העותק שבמכשיר', true);
     }
+    if (!(p.admin || p.status === 'approved')) return gateScreen(user, p);
+    perm = { admin: !!p.admin, role: p.admin ? 'ramach' : p.role, branch: p.branch ?? null };
+    cloud.on = true;
+    if (!started) { start(); started = true; }
+    try { await cloudSync(); } catch (e) { console.warn(e); toast('אין חיבור לענן, עובדים על העותק שבמכשיר', true); }
     document.body.classList.remove('gated');
     $('#logoutBtn').style.display = ''; $('#logoutBtn').title = 'מחובר בתור ' + user.email;
-    if (cloud.on) $('#status').textContent = '✓ מחובר: ' + user.email;
+    $('#status').textContent = '✓ מחובר: ' + (p.name || user.email);
+    const pend = perm.admin ? cloud.users.filter(u => u.status === 'pending').length : 0;
+    if (pend) toast('🔔 יש ' + pend + ' בקשות הרשאה שממתינות לאישורך (למעלה בטופס)', false, 8000);
   });
   document.addEventListener('visibilitychange', () => { if (cloud.on && document.visibilityState === 'visible') cloudSync().catch(() => {}); });
 }
