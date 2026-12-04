@@ -178,6 +178,7 @@ let D, userImgs = {}, view = 'one', saveTimer = null, renderTimer = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
+const FOOTER = 'מחלקת תאו"ל | מצ"ד | זרוע הים'; // fixed bottom line
 const HEB_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
 const thisMonth = () => { const d = new Date(); return HEB_MONTHS[d.getMonth()] + ' ' + d.getFullYear(); };
 // an empty report: branch names, icons, colors and header images stay, all texts are empty
@@ -200,9 +201,9 @@ const setP = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.r
 // ---------- storage ----------
 function load() {
   try { D = JSON.parse(store.get(LS_DATA)); } catch (e) { D = null; }
-  // nothing saved yet, or still the untouched old sample → start with an empty form
-  const S = ASSETS.sample;
-  if (!D || !Array.isArray(D.branches) || (D.month === S.month && D.branches[0]?.headline === S.branches[0].headline)) D = blank();
+  // nothing saved yet → start from the example, so it's clear how the report looks
+  const isEmpty = d => d.branches.every(b => !String(b.headline || '').trim() && !(b.points || []).some(p => String(p).trim()));
+  if (!D || !Array.isArray(D.branches) || isEmpty(D)) D = clone(ASSETS.sample);
   D.sample = false;
   try { userImgs = JSON.parse(store.get(LS_IMGS)) || {}; } catch (e) { userImgs = {}; }
 }
@@ -237,7 +238,6 @@ function renderForm() {
   const imgs = allImgs();
   let h = `<section class="card"><h2>כללי</h2>
     <div class="row">${field('חודש', 'month', { ph: 'למשל: דצמבר 2026' })}${field('שם המחלקה', 'department')}</div>
-    ${field('שורת תחתית', 'footer', { ph: 'למשל: לשאלות והערות – מדור מטה, טל׳ …' })}
   </section>`;
   h += `<section class="card"><h2>תמונות הכותרת <span class="hint">לחיצה בוחרת / מבטלת, עד 2. הסדר: 1 משמאל, 2 באמצע</span></h2>
     <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''}" data-img="${esc(k)}">
@@ -323,7 +323,7 @@ function shrink(file) {
 const pv = $('#pv'), wrap = $('#pvWrap');
 function buildDoc(mode) {
   const imgs = allImgs();
-  const data = Object.assign(clone(D), { sample: false, heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
+  const data = Object.assign(clone(D), { sample: false, footer: FOOTER, heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
   const full = x => String(x ?? '').trim() !== '';
   data.branches.forEach(b => { b.points = (b.points || []).filter(full); b.next = (b.next || []).filter(full); });
   data.upcoming = (data.upcoming || []).filter(e => full(e.date) || full(e.text));
