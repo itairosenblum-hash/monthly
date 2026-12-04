@@ -34,10 +34,11 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 .intro b.t { color: var(--navy); font-weight: 800; margin-left: 1.5mm; }
 .intro .sig { color: var(--muted); font-size: .9em; white-space: nowrap; }
 
-.grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 4mm; flex: 1; min-height: 0; }
-.branch:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.branch { border: 1px solid var(--line); border-radius: 3mm; overflow: hidden; display: flex; flex-direction: column; }
-.b-head { display: flex; align-items: center; gap: 2.5mm; padding: 2.5mm 3.5mm; background: var(--c); color: #fff; }
+/* branches: full-width rows of equal height, stacked */
+.grid { display: grid; grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: 3mm; flex: 1; min-height: 0; }
+.branch { border: 1px solid var(--line); border-radius: 3mm; overflow: hidden; display: flex; flex-direction: row; min-height: 0; }
+.b-head { width: 27mm; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.8mm; padding: 2mm; background: var(--c); color: #fff; text-align: center; }
+.b-head .b-name { font-size: 1.1em; }
 .b-icon { width: 8.5mm; height: 8.5mm; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; flex: none; }
 .b-icon svg { width: 4.8mm; height: 4.8mm; }
 .b-name { font-size: 1.3em; font-weight: 800; line-height: 1.1; }
@@ -45,7 +46,12 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 .b-metric { margin-right: auto; text-align: left; line-height: 1; }
 .b-metric .v { font-size: 1.9em; font-weight: 900; direction: ltr; }
 .b-metric .l { font-size: .72em; opacity: .9; max-width: 30mm; line-height: 1.2; margin-top: .6mm; }
-.b-main { padding: 3mm 3.5mm; flex: 1; display: flex; flex-direction: column; }
+.b-main { padding: 2.5mm 4mm; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.b-next { width: 44mm; flex: none; background: var(--soft); border-right: 1px solid var(--line); padding: 2.5mm 3mm; font-size: .88em; }
+.b-next b { display: block; color: var(--c); margin-bottom: 1mm; }
+.b-next ul { list-style: none; margin: 0; padding: 0; }
+.b-next li { position: relative; padding-right: 3mm; margin-bottom: .8mm; line-height: 1.3; }
+.b-next li::before { content: "‹"; position: absolute; right: 0; color: var(--c); font-weight: 800; }
 .headline { font-weight: 700; color: var(--c); margin: 0 0 2mm; line-height: 1.35; }
 ul.points { list-style: none; margin: 0; padding: 0; flex: 1; }
 ul.points li { position: relative; padding-right: 4mm; margin-bottom: 1mm; }
@@ -117,8 +123,8 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
       <div class="b-main">
         ${b.headline ? `<p class="headline">${esc(b.headline)}</p>` : ''}
         <ul class="points">${(b.points || []).map(p => `<li>${esc(p)}</li>`).join('')}</ul>
-        ${(b.next && b.next.length) ? `<div class="next"><b>בחודש הבא:</b> ${b.next.map(esc).join(' · ')}</div>` : ''}
       </div>
+      ${(b.next && b.next.length) ? `<div class="b-next"><b>בחודש הבא</b><ul>${b.next.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
     </article>`).join('')}</div>`;
 
   if (D.upcoming && D.upcoming.length)
@@ -133,7 +139,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
   // auto-fit: if any branch card overflows, shrink the text until everything fits on one page
   const fit = () => {
     let size = 11;
-    const over = () => [...root.querySelectorAll('.branch, .body')].some(el => el.scrollHeight > el.clientHeight + 1);
+    const over = () => [...root.querySelectorAll('.branch, .body, .b-main, .b-next')].some(el => el.scrollHeight > el.clientHeight + 1);
     while (over() && size > 7) { size -= 0.2; root.style.fontSize = size + 'pt'; }
     window.__fitted = size;
   };

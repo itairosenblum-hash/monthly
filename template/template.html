@@ -81,7 +81,13 @@ body {
 .b-name { font-size: 14pt; font-weight: 800; line-height: 1.1; }
 .b-headof { font-size: 8.5pt; opacity: .85; }
 .b-num { margin-right: auto; font-size: 22pt; font-weight: 900; opacity: .25; line-height: 1; }
-.b-body { display: block; }
+.b-body { display: flex; }
+.b-body .b-main { flex: 1; min-width: 0; }
+.b-next { width: 52mm; flex: none; background: var(--soft); border-right: 1px solid var(--line); padding: 3.5mm 4mm; font-size: 9.5pt; }
+.b-next b { display: block; color: var(--c); margin-bottom: 1.5mm; }
+.b-next ul { list-style: none; margin: 0; padding: 0; }
+.b-next li { position: relative; padding-right: 3.5mm; margin-bottom: 1mm; line-height: 1.35; }
+.b-next li::before { content: "‹"; position: absolute; right: 0; color: var(--c); font-weight: 800; }
 .b-main { padding: 3.5mm 5mm; }
 .headline { font-size: 11pt; font-weight: 700; color: var(--c); margin: 0 0 2.5mm; line-height: 1.4; }
 .headline::before { content: "בשורה התחתונה: "; font-weight: 800; color: var(--ink); }
@@ -179,8 +185,8 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .62em; wi
         <div class="b-main">
           ${b.headline ? `<p class="headline">${esc(b.headline)}</p>` : ''}
           <ul class="points">${(b.points || []).map(p => `<li>${esc(p)}</li>`).join('')}</ul>
-          ${(b.next && b.next.length) ? `<div class="next"><b>בחודש הבא:</b> ${b.next.map(esc).join(' · ')}</div>` : ''}
         </div>
+        ${(b.next && b.next.length) ? `<div class="b-next"><b>בחודש הבא</b><ul>${b.next.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
       </div>
     </article>`;
   });
