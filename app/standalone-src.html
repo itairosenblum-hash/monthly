@@ -12,6 +12,17 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#12233D">
+<meta name="description" content="עורך הסיכום החודשי של מחלקת תאו״ל: ממלאים את עיקרי הדברים בכל ענף ומורידים PDF או JPG מוכן להפצה.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="דוח חודשי – מחלקת תאו״ל">
+<meta property="og:title" content="דוח חודשי – מחלקת תאו״ל">
+<meta property="og:description" content="ממלאים את עיקרי הדברים בכל ענף ומורידים PDF או JPG מוכן להפצה.">
+<meta property="og:url" content="https://itairosenblum-hash.github.io/monthly/">
+<meta property="og:image" content="https://itairosenblum-hash.github.io/monthly/icons/icon-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:locale" content="he_IL">
+<meta name="twitter:card" content="summary">
 <style>
 /*__FONTFACE__*/
 :root { --navy:#12233D; --gold:#D4A84B; --line:#DDE1E7; --soft:#F4F6F9; --muted:#647083; --bad:#C2393E; }
@@ -135,6 +146,7 @@ dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
   <div class="backdrop" id="backdrop"></div>
   <div class="actions" id="actions">
   <div class="sheet-h">פעולות</div>
+  <button class="btn ghost" id="shareBtn" title="שליחת קישור לאתר עם הסבר למילוי">🟢 שיתוף ב-WhatsApp</button>
   <button class="btn ghost" id="resetBtn" title="ניקוי הטופס לחודש חדש">🧹 טופס חדש</button>
   <button class="btn ghost" id="printBtn" title="הדפסה, או שמירה כ-PDF דרך חלון ההדפסה (טקסט שניתן לסמן)">🖨 הדפסה</button>
   <button class="btn" id="jpgBtn" title="הורדת הגרסה שבתצוגה כתמונה (קובץ לכל עמוד)">⬇ JPG</button>
@@ -517,6 +529,23 @@ $('#resetBtn').onclick = () => {
   if (!confirm('לנקות את הטופס לחודש חדש? התוכן הנוכחי יימחק (כדאי להוריד PDF קודם).')) return;
   D = blank(); renderForm(); save(); renderPreview();
 };
+
+// share the site on WhatsApp, with short instructions for whoever fills in the report
+const SITE = 'https://itairosenblum-hash.github.io/monthly/';
+const SHARE_TEXT = [
+  'היי 👋 זה הקישור לעורך הדוח החודשי של מחלקת תאו"ל:',
+  SITE,
+  '',
+  '*איך ממלאים:*',
+  '1. בכרטיס "כללי" בוחרים את החודש.',
+  '2. בכל ענף כותבים משפט אחד ל"בשורה התחתונה", 3–5 נקודות עיקריות, ומה מתוכנן לחודש הבא.',
+  '3. אפשר להוסיף דבר ראש המחלקה ואירועים לחודש הבא (לא חובה).',
+  '4. בודקים ב"תצוגה מקדימה" (עמוד אחד או שני עמודים).',
+  '5. מורידים ⬇ PDF או ⬇ JPG ושולחים אליי.',
+  '',
+  'בלי אחוזים ובלי שמות של ראשי ענפים. התוכן נשמר אוטומטית במכשיר שלך, ובטלפון אפשר להוסיף את האתר למסך הבית.'
+].join(String.fromCharCode(10));
+$('#shareBtn').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(SHARE_TEXT), '_blank');
 
 // phone: menu sheet
 const menu = open => document.body.classList.toggle('menu-open', open);
