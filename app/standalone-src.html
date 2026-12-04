@@ -221,8 +221,8 @@ fieldset.locked:disabled { opacity: .6; }
 /*__ASSETS__*/
 // ==================================================================
 // ---------- Google sign-in + cloud sync (Firebase) ----------
-// null = no sign-in, reports stay only on this device. Paste the firebaseConfig object here to turn it on.
-const FIREBASE = null;
+// Firebase project monthly-7ebbd. Set to null to turn sign-in off (reports then stay only on the device).
+const FIREBASE = { apiKey: "AIzaSyCNn9gCpHlBrPBMJFAW_LExCmRAOqCZKxM", authDomain: "monthly-7ebbd.firebaseapp.com", projectId: "monthly-7ebbd", storageBucket: "monthly-7ebbd.firebasestorage.app", messagingSenderId: "730695260786", appId: "1:730695260786:web:26fe993491ba2cfa0ec0eb" };
 const FB_VER = '13.4.0';
 const cloud = { on: false, db: null, fs: null, auth: null, mod: null, user: null, timers: {} };
 const LS_REPORTS = 'taol-monthly-reports', LS_DATA = 'taol-monthly-data', LS_IMGS = 'taol-monthly-images', LS_HELP = 'taol-monthly-nohelp';
