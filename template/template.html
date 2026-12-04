@@ -183,7 +183,6 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .62em; wi
       </div>
       <div class="b-body">
         <div class="b-main">
-          ${b.headline ? `<p class="headline">${esc(b.headline)}</p>` : ''}
           <ul class="points">${(b.points || []).map(p => `<li>${esc(p)}</li>`).join('')}</ul>
         </div>
         ${(b.next && b.next.length) ? `<div class="b-next"><b>בחודש הבא</b><ul>${b.next.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}

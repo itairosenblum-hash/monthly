@@ -424,7 +424,6 @@ function renderForm() {
   D.branches.forEach((b, bi) => {
     const st = SETTINGS.branches[bi] || b;
     h += `<section class="card" data-scope="b${bi}"><h2><span class="dot" style="background:${esc(st.color)}"></span>${esc(st.name)}</h2>
-      ${field('בשורה התחתונה (משפט אחד)', `branches.${bi}.headline`, { area: true, ph: 'המשפט החשוב ביותר של החודש בענף' })}
       <label class="f"><span>עיקרי הדברים (3–5 נקודות)</span></label>${list(`branches.${bi}.points`, { area: true, min: 3, max: 5, addLabel: 'נקודה', ph: 'נקודה עיקרית' })}
       <label class="f" style="margin-top:10px"><span>בחודש הבא</span></label>${list(`branches.${bi}.next`, { addLabel: 'פריט', ph: 'מה מתוכנן לחודש הבא' })}
     </section>`;
@@ -722,7 +721,7 @@ $('#jpgBtn').onclick = e => exportAs('jpg', e.currentTarget);
 $('#resetBtn').onclick = () => {
   if (!confirm('לנקות את הטופס לחודש חדש? התוכן הנוכחי יימחק (כדאי להוריד PDF קודם).')) return;
   const m = D.month;
-  if (!canAll()) { const b = D.branches[perm.branch]; b.headline = ''; b.points = ['', '', '']; b.next = ['']; }
+  if (!canAll()) { const b = D.branches[perm.branch]; b.points = ['', '', '']; b.next = ['']; }
   else { D = blank(); D.month = m; }
   renderForm(); save(); renderPreview();
 };
@@ -783,7 +782,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 });
 
 // offline + install as an app (only when served from the web, not from a local file)
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
 
 function loadSettings() {
   try { SETTINGS = JSON.parse(store.get(LS_SETTINGS)); } catch (e) { SETTINGS = null; }

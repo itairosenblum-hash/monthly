@@ -3,8 +3,8 @@
   "short_name": "דוח חודשי",
   "lang": "he",
   "dir": "rtl",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/monthly/",
+  "scope": "/monthly/",
   "display": "standalone",
   "background_color": "#E9ECF0",
   "theme_color": "#12233D",
@@ -31,7 +31,7 @@
       "type": "image/svg+xml"
     }
   ],
-  "id": "./",
+  "id": "/monthly/",
   "description": "עריכה והפקה של הסיכום החודשי של מחלקת תאו\"ל",
   "orientation": "any"
 }
