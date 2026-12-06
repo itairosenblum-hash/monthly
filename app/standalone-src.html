@@ -713,7 +713,7 @@ $('#goPrint').onclick = doPrint;
 const MM = 96 / 25.4, PAGE_W = 210 * MM, PAGE_H = 297 * MM, SCALE = 2;
 
 // draw the preview document into a canvas: the browser renders it inside an SVG <foreignObject>
-async function snapshot() {
+async function snapshot(noText) {
   const doc = pv.contentDocument;
   await doc.fonts.ready;
   const sheet = doc.getElementById('root');
@@ -721,7 +721,8 @@ async function snapshot() {
   clone.querySelectorAll('script, .pb-marker').forEach(s => s.remove());
   const fix = doc.createElement('style');
   fix.textContent = `html,body{margin:0!important;padding:0!important;background:#fff!important;width:${PAGE_W}px}
-    #root{margin:0!important;box-shadow:none!important;padding-bottom:0!important}`;
+    #root{margin:0!important;box-shadow:none!important;padding-bottom:0!important}`
+    + (noText ? `#root *{-webkit-text-fill-color:transparent!important;text-shadow:none!important} #root *::before,#root *::after{-webkit-text-fill-color:currentColor!important}` : '');
   clone.querySelector('head').appendChild(fix);
   const h = Math.ceil(view === 'one' ? PAGE_H : sheet.offsetHeight - 14 * MM);
   const xhtml = new XMLSerializer().serializeToString(clone);
@@ -798,15 +799,117 @@ function buildPdf(canvases) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
+// ---------- PDF with real text ----------
+// The page is drawn as a picture with its text hidden (boxes, colors, photos, icons), and then every letter is
+// written on top as real text in the Heebo font, at the exact spot the browser placed it. The text stays sharp
+// when the PDF is printed, scanned or converted, and it can be selected and searched.
+const PDF_WEIGHTS = [300, 400, 700, 800, 900];
+let pdfLibs = null;
+const loadPdfLibs = () => pdfLibs || (pdfLibs = Promise.all([
+  import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm'),
+  import('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/+esm'),
+]).catch(e => { pdfLibs = null; throw e; }));
+const b64bytes = s => { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; };
+const MIRROR = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '«': '»', '»': '«', '‹': '›', '›': '‹' };
+// a bracket inside right-to-left text is shown mirrored; it stays as is only between two Latin letters
+function rtlAt(t, i, dir) {
+  const strong = c => /[\u0590-\u05FF]/.test(c) ? 'R' : /[A-Za-z]/.test(c) ? 'L' : '';
+  let a = '', b = '';
+  for (let k = i - 1; k >= 0 && !a; k--) a = strong(t[k]);
+  for (let k = i + 1; k < t.length && !b; k++) b = strong(t[k]);
+  if (a === 'L' && b === 'L') return false;
+  if (!a && !b) return dir === 'rtl';
+  return true;
+}
+const parseColor = s => { const m = String(s).match(/[\d.]+/g) || [0, 0, 0]; return { r: +m[0] / 255, g: +m[1] / 255, b: +m[2] / 255, a: m[3] === undefined ? 1 : +m[3] }; };
+// every letter of the sheet with its position (CSS px from the sheet's top left), font and color
+function textLetters(sheet) {
+  const doc = sheet.ownerDocument, win = doc.defaultView, R = sheet.getBoundingClientRect(), out = [];
+  const clipCache = new Map();
+  const clipOf = el => { // the visible area left by overflow:hidden ancestors
+    if (clipCache.has(el)) return clipCache.get(el);
+    let c = null;
+    if (el && el !== sheet && el.parentElement) {
+      c = clipOf(el.parentElement);
+      if (win.getComputedStyle(el).overflow !== 'visible') { const r = el.getBoundingClientRect(); c = c ? { l: Math.max(c.l, r.left), t: Math.max(c.t, r.top), r: Math.min(c.r, r.right), b: Math.min(c.b, r.bottom) } : { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
+    }
+    clipCache.set(el, c); return c;
+  };
+  const range = doc.createRange(), walker = doc.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walker.nextNode());) {
+    const el = n.parentElement; if (!el || el.closest('script, style, .pb-marker')) continue;
+    const cs = win.getComputedStyle(el); if (cs.visibility !== 'visible') continue;
+    const color = parseColor(cs.color); let op = color.a;
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) op *= +win.getComputedStyle(e).opacity;
+    if (op < 0.02) continue;
+    const size = parseFloat(cs.fontSize), weight = parseInt(cs.fontWeight) || 400, clip = clipOf(el), t = n.data;
+    for (let i = 0; i < t.length; i++) {
+      let ch = t[i]; const code = t.charCodeAt(i);
+      if (/\s/.test(ch) || (code >= 0xD800 && code <= 0xDFFF) || (code >= 0x200B && code <= 0x200F)) continue;
+      range.setStart(n, i); range.setEnd(n, i + 1);
+      const r = range.getClientRects()[0]; if (!r || !r.width) continue;
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      if (clip && (cx < clip.l || cx > clip.r || cy < clip.t || cy > clip.b)) continue;
+      if (MIRROR[ch] && rtlAt(t, i, cs.direction)) ch = MIRROR[ch];
+      out.push({ ch, x: r.left - R.left, top: r.top - R.top, h: r.height, size, weight, color, op });
+    }
+  }
+  return out;
+}
+async function buildTextPdf(snap) {
+  const [{ PDFDocument, rgb }, fk] = await loadPdfLibs();
+  const sheet = pv.contentDocument.getElementById('root');
+  const letters = textLetters(sheet);
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fk.default || fk);
+  pdf.setTitle(`סיכום חודשי ${D.department} ${D.month}`); pdf.setCreator('דוח חודשי תאו"ל');
+  const fonts = {}, ratio = {};
+  const fontFor = async w => {
+    const k = PDF_WEIGHTS.reduce((a, b) => Math.abs(b - w) < Math.abs(a - w) ? b : a);
+    if (!fonts[k]) {
+      fonts[k] = await pdf.embedFont(b64bytes(ASSETS.pdfFonts[k]), { subset: true });
+      // where the baseline sits inside the letter box: the browser's box is the font's ascent + descent
+      const f = fonts[k].embedder.font, u = f.unitsPerEm, os2 = f['OS/2'] || {};
+      ratio[k] = [[f.ascent, -f.descent], [os2.usWinAscent, os2.usWinDescent], [os2.typoAscender, -os2.typoDescender]]
+        .filter(([a, d]) => a > 0 && d >= 0).map(([a, d]) => ({ a, d, s: (a + d) / u }));
+    }
+    return k;
+  };
+  const pages = view === 'one' ? [{ y: 0, cut: PAGE_H, first: true }] : pageCuts(snap.h, snap.blocks);
+  const imgs = paginate(snap), PT = 0.75, W = PAGE_W * PT, H = PAGE_H * PT;
+  const pdfPages = [];
+  for (const c of imgs) {
+    const p = pdf.addPage([W, H]);
+    p.drawImage(await pdf.embedJpg(jpegBytes(c)), { x: 0, y: 0, width: W, height: H });
+    pdfPages.push(p);
+  }
+  for (const L of letters) {
+    const cy = L.top + L.h / 2;
+    let pi = pages.findIndex(p => cy >= p.y && cy < p.cut); if (pi < 0) continue;
+    const pg = pages[pi], k = await fontFor(L.weight);
+    const m = ratio[k].reduce((a, b) => Math.abs(b.s - L.h / L.size) < Math.abs(a.s - L.h / L.size) ? b : a);
+    const base = L.top - pg.y + (pg.first ? 0 : 12 * MM) + L.h * m.a / (m.a + m.d);
+    try {
+      pdfPages[pi].drawText(L.ch, { x: L.x * PT, y: H - base * PT, size: L.size * PT, font: fonts[k], color: rgb(L.color.r, L.color.g, L.color.b), opacity: Math.min(1, L.op) });
+    } catch (e) { /* a character the font lacks: it is simply left out */ }
+  }
+  return new Blob([await pdf.save()], { type: 'application/pdf' });
+}
+// the PDF with real text; if the libraries can't load (no internet), the older all-picture PDF
+async function makePdf() {
+  try { return await buildTextPdf(await snapshot(true)); }
+  catch (e) { console.warn('text PDF failed, using a picture PDF', e); toast('אין חיבור לרכיב ה-PDF, נוצר PDF כתמונה (איכות נמוכה יותר בסריקה).', true, 6000); const b = buildPdf(paginate(await snapshot())); b.picture = true; return b; }
+}
+
 function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 async function buildFiles(kind) {
   if (renderTimer) { renderPreview(); await new Promise(r => setTimeout(r, 900)); }
-  const pages = paginate(await snapshot());
   const base = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : ''}`);
-  if (kind === 'pdf') return [{ blob: buildPdf(pages), name: base + '.pdf' }];
+  if (kind === 'pdf') return [{ blob: await makePdf(), name: base + '.pdf' }];
+  const pages = paginate(await snapshot());
   const out = [];
   for (let i = 0; i < pages.length; i++) out.push({ blob: await new Promise(r => pages[i].toBlob(r, 'image/jpeg', 0.92)), name: base + (pages.length > 1 ? ` - עמוד ${i + 1}` : '') + '.jpg' });
   return out;
@@ -815,10 +918,10 @@ async function exportAs(kind, btn) {
   const old = btn.textContent; btn.disabled = true; btn.textContent = 'מכין…';
   try {
     if (renderTimer) { renderPreview(); await new Promise(r => setTimeout(r, 900)); }
-    const pages = paginate(await snapshot());
     const base = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : ''}`);
-    if (kind === 'pdf') download(buildPdf(pages), base + '.pdf');
-    else for (let i = 0; i < pages.length; i++) {
+    if (kind === 'pdf') { const b = await makePdf(); download(b, base + '.pdf'); if (!b.picture) toast('✓ PDF ירד לתיקיית ההורדות'); return; }
+    const pages = paginate(await snapshot());
+    for (let i = 0; i < pages.length; i++) {
       const blob = await new Promise(r => pages[i].toBlob(r, 'image/jpeg', 0.92));
       download(blob, base + (pages.length > 1 ? ` - עמוד ${i + 1}` : '') + '.jpg');
       await new Promise(r => setTimeout(r, 400));

@@ -14,9 +14,12 @@ const templates = {
   one: fs.readFileSync(T('template-onepage.html'), 'utf8'),
   two: fs.readFileSync(T('template.html'), 'utf8').replace('</style>', pageNums),
 };
+// static Heebo weights, embedded into PDFs so the text stays real text
+const pdfFonts = {};
+for (const w of [300, 400, 700, 800, 900]) pdfFonts[w] = fs.readFileSync(T(`fonts/pdf/heebo-${w}.ttf`)).toString('base64');
 const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'sample-content.json'), 'utf8'));
 
-const assets = 'const ASSETS = ' + JSON.stringify({ fonts, images, templates, sample }).replace(/</g, '\\u003c') + ';';
+const assets = 'const ASSETS = ' + JSON.stringify({ fonts, images, templates, sample, pdfFonts }).replace(/</g, '\\u003c') + ';';
 const fontFace = `@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(${fonts.hebrew}) format('woff2'); unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+FB1D-FB4F; }
 @font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(${fonts.latin}) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }`;
 
