@@ -48,6 +48,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .pv-bar { flex: none; display: flex; gap: 6px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line); font-size: 13px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: #fff; padding: 5px 12px; cursor: pointer; }
+.scanchk { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .seg button.on { background: var(--navy); color: #fff; }
 .pv-wrap { flex: 1; overflow: auto; position: relative; touch-action: pan-x pan-y; }
 .zoom { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 8px; padding: 1px; }
@@ -262,6 +263,7 @@ fieldset.locked:disabled { opacity: .6; }
     <button class="btn ghost" id="setBtn" title="שמות ענפים, סמלים, צבעים וחתימה">⚙ הגדרות הדוח</button>
   </div></div>
   <div class="grp" id="moreGrp"><button class="btn ghost gbtn" title="הדפסה וטופס חדש">📄 עוד ▾</button><div class="menu" data-title="עוד">
+    <button class="btn ghost" id="pdfImgBtn" title="PDF שכל עמוד בו הוא תמונה חדה ב-300dpi. מתאים למערכות שממירות את הקובץ לתמונה">🖼 PDF כתמונה (300dpi)</button>
     <button class="btn ghost" id="printBtn" title="הדפסה, או שמירה כ-PDF דרך חלון ההדפסה (טקסט שניתן לסמן)">🖨 הדפסה</button>
     <button class="btn ghost" id="resetBtn" title="ניקוי הטופס לחודש חדש">🧹 טופס חדש</button>
   </div></div>
@@ -280,6 +282,7 @@ fieldset.locked:disabled { opacity: .6; }
     <div class="pv-bar">
       <b>תצוגה מקדימה</b>
       <span class="seg"><button data-v="one" class="on">עמוד אחד</button><button data-v="two">שני עמודים</button></span>
+      <label class="scanchk" title="טקסט שחור ועבה יותר על רקע לבן, בלי טקסט לבן על צבע. מומלץ כשה-PDF עובר סריקה או המרה לשחור-לבן"><input type="checkbox" id="scanMode"> מותאם לסריקה</label>
       <span class="zoom" title="זום לתצוגה המקדימה (גם צביטה בטלפון, או Ctrl + גלגלת)"><button id="zOut" aria-label="הקטנה">−</button><span id="zVal">100%</span><button id="zIn" aria-label="הגדלה">+</button><button id="zFit" title="התאמה לרוחב">⤢</button></span>
       <span class="spacer"></span>
       <span class="hint" id="fitInfo"></span>
@@ -603,10 +606,13 @@ function shrink(file) {
 
 // ---------- preview (the design templates, filled with the current content) ----------
 const pv = $('#pv'), wrap = $('#pvWrap');
+// scan mode is a choice of this device, not part of the report
+const LS_SCAN = 'taol-monthly-scan';
+let scanMode = (() => { try { return localStorage.getItem(LS_SCAN) === '1'; } catch (e) { return false; } })();
 function buildDoc(mode) {
   fillBranches(D);
   const imgs = allImgs();
-  const data = Object.assign(clone(D), { sample: false, footer: FOOTER, department: DEPARTMENT,
+  const data = Object.assign(clone(D), { scan: scanMode, sample: false, footer: FOOTER, department: DEPARTMENT,
     intro: Object.assign({}, D.intro, { title: SETTINGS.introTitle, signer: SETTINGS.signer, role: ROLE }), heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
   data.branches.forEach((b, i) => Object.assign(b, SETTINGS.branches[i] || {}));
   const full = x => String(x ?? '').trim() !== '';
@@ -710,7 +716,8 @@ $('#printBtn').onclick = () => store.get(LS_HELP) ? doPrint() : printHelp.showMo
 $('#goPrint').onclick = doPrint;
 
 // ---------- direct download as JPG / PDF (all in the browser) ----------
-const MM = 96 / 25.4, PAGE_W = 210 * MM, PAGE_H = 297 * MM, SCALE = 2;
+const MM = 96 / 25.4, PAGE_W = 210 * MM, PAGE_H = 297 * MM;
+let SCALE = 2; // picture resolution (2 = 192 dpi); the PDF background uses 3
 
 // draw the preview document into a canvas: the browser renders it inside an SVG <foreignObject>
 async function snapshot(noText) {
@@ -776,7 +783,7 @@ function paginate({ canvas, h, blocks }) {
   });
 }
 
-const jpegBytes = c => { const s = atob(c.toDataURL('image/jpeg', 0.9).split(',')[1]); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+const jpegBytes = c => { const s = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
 
 // minimal PDF: one full-page JPEG per A4 page
 function buildPdf(canvases) {
@@ -803,7 +810,7 @@ function buildPdf(canvases) {
 // The page is drawn as a picture with its text hidden (boxes, colors, photos, icons), and then every letter is
 // written on top as real text in the Heebo font, at the exact spot the browser placed it. The text stays sharp
 // when the PDF is printed, scanned or converted, and it can be selected and searched.
-const PDF_WEIGHTS = [300, 400, 700, 800, 900];
+const PDF_WEIGHTS = [300, 400, 500, 700, 800, 900];
 let pdfLibs = null;
 const loadPdfLibs = () => pdfLibs || (pdfLibs = Promise.all([
   import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm'),
@@ -897,8 +904,9 @@ async function buildTextPdf(snap) {
 }
 // the PDF with real text; if the libraries can't load (no internet), the older all-picture PDF
 async function makePdf() {
-  try { return await buildTextPdf(await snapshot(true)); }
-  catch (e) { console.warn('text PDF failed, using a picture PDF', e); toast('אין חיבור לרכיב ה-PDF, נוצר PDF כתמונה (איכות נמוכה יותר בסריקה).', true, 6000); const b = buildPdf(paginate(await snapshot())); b.picture = true; return b; }
+  try { SCALE = 3; return await buildTextPdf(await snapshot(true)); }
+  catch (e) { console.warn('text PDF failed, using a picture PDF', e); toast('אין חיבור לרכיב ה-PDF, נוצר PDF כתמונה (איכות נמוכה יותר בסריקה).', true, 6000); SCALE = 2; const b = buildPdf(paginate(await snapshot())); b.picture = true; return b; }
+  finally { SCALE = 2; }
 }
 
 function download(blob, name) {
@@ -951,9 +959,23 @@ async function distribute(btn) {
   } catch (e) { console.error(e); toast('ההפצה נכשלה. אפשר להוריד PDF ולשלוח ידנית.', true, 7000); }
   finally { btn.disabled = false; btn.textContent = old; }
 }
+$('#scanMode').checked = scanMode;
+$('#scanMode').onchange = e => { scanMode = e.target.checked; try { localStorage.setItem(LS_SCAN, scanMode ? '1' : '0'); } catch (x) {} renderPreview(); };
 $('#distBtn').onclick = e => distribute(e.currentTarget);
 $('#pdfBtn').onclick = e => exportAs('pdf', e.currentTarget);
 $('#jpgBtn').onclick = e => exportAs('jpg', e.currentTarget);
+// PDF made of 300 dpi page pictures, for systems that turn the file into an image anyway (a JPG passes them well)
+$('#pdfImgBtn').onclick = async e => {
+  const btn = e.currentTarget, old = btn.textContent; btn.disabled = true; btn.textContent = 'מכין…';
+  try {
+    if (renderTimer) { renderPreview(); await new Promise(r => setTimeout(r, 900)); }
+    SCALE = 300 / 96;
+    const blob = buildPdf(paginate(await snapshot()));
+    download(blob, safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : ''} - תמונה`) + '.pdf');
+    toast('✓ PDF כתמונה (300dpi) ירד לתיקיית ההורדות');
+  } catch (x) { console.error(x); toast('ההורדה נכשלה.', true); }
+  finally { SCALE = 2; btn.disabled = false; btn.textContent = old; }
+};
 
 // ---------- export / import ----------
 $('#resetBtn').onclick = () => {
