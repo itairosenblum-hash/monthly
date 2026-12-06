@@ -488,13 +488,11 @@ function field(label, path, opts = {}) {
     : `<input type="text" data-p="${path}" value="${esc(v)}" placeholder="${esc(opts.ph || '')}">`;
   return `<label class="f"><span>${label}</span>${ctl}</label>`;
 }
-// placeholder for item i: an example from the sample report ("למשל: …") when there is one
-const phOf = (opts, i) => (opts.ex && opts.ex[i]) ? 'למשל: ' + opts.ex[i] : (opts.ph || '');
 function list(path, opts) {
   const arr = getP(D, path) || [];
   const warn = opts.min && arr.length < opts.min ? `מומלץ לפחות ${opts.min}` : opts.max && arr.length > opts.max ? `מומלץ עד ${opts.max} (בעמוד אחד הטקסט יקטן)` : '';
   return `<div class="list">${arr.map((x, i) => `<div class="item"><span class="num">${i + 1}</span>
-      ${opts.area ? `<textarea data-p="${path}.${i}" rows="1" placeholder="${esc(phOf(opts, i))}">${esc(x)}</textarea>` : `<input type="text" data-p="${path}.${i}" value="${esc(x)}" placeholder="${esc(phOf(opts, i))}">`}
+      ${opts.area ? `<textarea data-p="${path}.${i}" rows="1" placeholder="${esc(opts.ph || '')}">${esc(x)}</textarea>` : `<input type="text" data-p="${path}.${i}" value="${esc(x)}" placeholder="${esc(opts.ph || '')}">`}
       <button class="btn del" title="מחיקה" data-del="${path}" data-i="${i}">✕</button></div>`).join('')}
     ${warn ? `<div class="warn">${warn}</div>` : ''}
     <button class="btn small" data-add="${path}">+ ${opts.addLabel}</button></div>`;
@@ -522,10 +520,10 @@ function renderForm() {
   h += `<section class="card" data-scope="all"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
     ${field('טקסט', 'intro.text', { area: true, rows: 4, ph: 'כמה משפטים לפתיחה' })}</section>`;
   D.branches.forEach((b, bi) => {
-    const st = SETTINGS.branches[bi] || b, ex = ASSETS.sample.branches[bi] || {};
-    h += `<section class="card" data-scope="b${bi}"><h2><span class="dot" style="background:${esc(st.color)}"></span>${esc(st.name)}${ex.about ? ` <span class="hint">${esc(ex.about)}</span>` : ''}</h2>
-      <label class="f"><span>עיקרי הדברים (3–5 נקודות)</span></label>${list(`branches.${bi}.points`, { area: true, min: 3, max: 5, addLabel: 'נקודה', ph: 'נקודה עיקרית', ex: ex.points })}
-      <label class="f" style="margin-top:10px"><span>בחודש הבא</span></label>${list(`branches.${bi}.next`, { addLabel: 'פריט', ph: 'מה מתוכנן לחודש הבא', ex: ex.next })}
+    const st = SETTINGS.branches[bi] || b;
+    h += `<section class="card" data-scope="b${bi}"><h2><span class="dot" style="background:${esc(st.color)}"></span>${esc(st.name)}</h2>
+      <label class="f"><span>עיקרי הדברים (3–5 נקודות)</span></label>${list(`branches.${bi}.points`, { area: true, min: 3, max: 5, addLabel: 'נקודה', ph: 'נקודה עיקרית' })}
+      <label class="f" style="margin-top:10px"><span>בחודש הבא</span></label>${list(`branches.${bi}.next`, { addLabel: 'פריט', ph: 'מה מתוכנן לחודש הבא' })}
     </section>`;
   });
   h += `<section class="card" data-scope="all"><h2>במבט קדימה – אירועי החודש הבא <span class="hint">אופציונלי, עד 4 מומלץ</span></h2>
@@ -944,10 +942,15 @@ function loadSettings() {
 // ימ"מ was briefly added as "ענף ימ"מ"; it is not a ענף
 const fixName = b => { if (b && b.name === 'ענף ימ"מ') b.name = 'ימ"מ'; return b; };
 function fillSettings(S) { S.branches.forEach(fixName); const d = defaultSettings().branches; for (let i = S.branches.length; i < d.length; i++) S.branches.push(d[i]); return S; }
+// The example report (still the sample text) gets the sample content for a branch added later, so it shows what to write.
+const emptyBranch = b => !b || !((b.points || []).some(x => x && x.trim()) || (b.next || []).some(x => x && x.trim()));
+const isSampleReport = r => { const sb = ASSETS.sample.branches; let n = 0; for (let i = 0; i < r.branches.length; i++) { if (emptyBranch(r.branches[i])) continue; if (!sb[i] || JSON.stringify(r.branches[i].points) !== JSON.stringify(sb[i].points)) return false; n++; } return n > 0; };
 function fillBranches(r) {
   r.branches = r.branches || [];
   r.branches.forEach(fixName);
-  for (let i = r.branches.length; i < SETTINGS.branches.length; i++) r.branches.push(Object.assign({}, SETTINGS.branches[i], { headline: '', points: ['', '', ''], next: [''] }));
+  const sample = isSampleReport(r), sb = ASSETS.sample.branches;
+  if (sample) r.branches.forEach((b, i) => { if (emptyBranch(b) && sb[i]) { b.points = sb[i].points.slice(); b.next = sb[i].next.slice(); } });
+  for (let i = r.branches.length; i < SETTINGS.branches.length; i++) r.branches.push(Object.assign({}, SETTINGS.branches[i], sample && sb[i] ? { headline: '', points: sb[i].points.slice(), next: sb[i].next.slice() } : { headline: '', points: ['', '', ''], next: [''] }));
   return r;
 }
 function start() {
