@@ -16,7 +16,7 @@ const templates = {
 };
 // static Heebo weights, embedded into PDFs so the text stays real text
 const pdfFonts = {};
-for (const w of [300, 400, 500, 700, 800, 900]) pdfFonts[w] = fs.readFileSync(T(`fonts/pdf/heebo-${w}.ttf`)).toString('base64');
+for (const w of [300, 400, 700, 800, 900]) pdfFonts[w] = fs.readFileSync(T(`fonts/pdf/heebo-${w}.ttf`)).toString('base64');
 const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'sample-content.json'), 'utf8'));
 
 const assets = 'const ASSETS = ' + JSON.stringify({ fonts, images, templates, sample, pdfFonts }).replace(/</g, '\\u003c') + ';';

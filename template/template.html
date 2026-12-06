@@ -123,23 +123,6 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .62em; wi
 .mast .panels.n2 .p1 { left: 46.5%; width: 53.5%; clip-path: polygon(19% 0, 100% 0, 79% 100%, 0 100%); background-position: 50% 60%; }
 .mast .panels-glow { position: absolute; top: 0; bottom: 0; left: 0; width: 60%; background: linear-gradient(0deg, rgba(8,20,40,.35), rgba(8,20,40,0) 45%); pointer-events: none; }
 .mast .panels::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; right: 0; background: linear-gradient(90deg, rgba(212,168,75,0) 0%, rgba(212,168,75,0) 100%); }
-/* scan mode: black text on white, no thin or faint text and no white-on-color, for PDFs that go through a scanner */
-.scan .page, .scan .sheet { font-weight: 500; }
-.scan *:not(.mast):not(.mast *) { color: #000 !important; opacity: 1 !important; text-shadow: none !important; }
-.scan .mast .month { font-weight: 500; }
-.scan .intro { background: #fff; border-right-color: #000; }
-.scan .branch { border: .35mm solid #000; }
-.scan .b-head { background: #fff; border-bottom: 1.2mm solid var(--c); }
-.scan .b-name { font-weight: 900; }
-.scan .b-icon { background: var(--c); }
-.scan .b-num { display: none; }
-.scan .b-next { background: #fff; border-top: .3mm solid #000; border-right-color: #000; }
-.scan .b-next b, .scan .next b, .scan .headline { font-weight: 800; }
-.scan .b-next li::before { color: #000; }
-.scan ul.points li::before { background: #000; opacity: 1; }
-.scan .kpi { background: #fff; border: .35mm solid #000; border-top: 1.2mm solid var(--c); }
-.scan .ev .d { background: #fff; border: .35mm solid #000; }
-.scan .foot { border-top-color: #000; }
 </style>
 <script src="content.js"></script>
 <script src="masthead.js"></script>
@@ -150,7 +133,6 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .62em; wi
 <script>
 (function () {
   const D = window.DATA;
-  if (D.scan) document.documentElement.classList.add('scan');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const ICONS = {
     anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13M8 10h8"/><path d="M5 13a7 7 0 0 0 14 0"/>',
