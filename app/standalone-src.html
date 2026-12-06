@@ -358,7 +358,7 @@ const LS_SETTINGS = 'taol-monthly-settings', DEPARTMENT = 'מחלקת תאו"ל'
 const defaultSettings = () => ({ introTitle: 'דבר ראש המחלקה', signer: '', branches: ASSETS.sample.branches.map(b => ({ name: b.name, icon: b.icon, color: b.color })) });
 let SETTINGS = null;
 const LS_REPORTS = 'taol-monthly-reports', LS_DATA = 'taol-monthly-data', LS_IMGS = 'taol-monthly-images', LS_HELP = 'taol-monthly-nohelp';
-const ICONS = { box: 'ארגז', truck: 'משאית', shield: 'מגן', check: 'לוח בדיקה', plan: 'תכנון ותקציב' };
+const ICONS = { box: 'ארגז', truck: 'משאית', shield: 'מגן', check: 'לוח בדיקה', plan: 'תכנון ותקציב', anchor: 'עוגן' };
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, v) };
 let reports = {}, D, userImgs = {}, view = 'one', saveTimer = null, renderTimer = null;
 const $ = s => document.querySelector(s);
@@ -1074,7 +1074,7 @@ function usersCard() {
 // ---------- admin settings ----------
 function openSettings() {
   const S = SETTINGS;
-  const EMO = { box: '📦', truck: '🚚', shield: '🛡️', check: '📋', plan: '📊' };
+  const EMO = { box: '📦', truck: '🚚', shield: '🛡️', check: '📋', plan: '📊', anchor: '⚓' };
   $('#setBody').innerHTML = `<div class="set-sec">ענפים <span class="hint">– השם, הסמל והצבע מופיעים בכל הדוחות</span></div>
     ${S.branches.map((b, i) => `<div class="set-b" style="--c:${esc(b.color)}" data-row="${i}">
       <div class="top"><span class="ico">${EMO[b.icon] || ''}</span><input type="text" data-sb="${i}.name" value="${esc(b.name)}" aria-label="שם הענף"></div>
