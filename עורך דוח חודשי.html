@@ -462,8 +462,8 @@ const setP = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.r
 function load() {
   try { D = JSON.parse(store.get(LS_DATA)); } catch (e) { D = null; }
   // nothing saved yet → start from the example, so it's clear how the report looks
-  const isEmpty = d => d.branches.every(b => !String(b.headline || '').trim() && !(b.points || []).some(p => String(p).trim()));
-  if (!D || !Array.isArray(D.branches) || isEmpty(D)) D = clone(ASSETS.sample);
+  // A form the user emptied ("טופס חדש") stays empty after a reload.
+  if (!D || !Array.isArray(D.branches)) D = clone(ASSETS.sample);
   D.sample = false;
   try { userImgs = JSON.parse(store.get(LS_IMGS)) || {}; } catch (e) { userImgs = {}; }
   loadSettings();
@@ -1053,7 +1053,8 @@ function fillBranches(r) {
   r.branches = r.branches || [];
   r.branches.forEach(fixName);
   const sample = isSampleReport(r), sb = ASSETS.sample.branches;
-  if (sample) r.branches.forEach((b, i) => { if (emptyBranch(b) && sb[i]) { b.points = sb[i].points.slice(); b.next = sb[i].next.slice(); } });
+  // once only: a branch someone emptied on purpose ("טופס חדש") must stay empty
+  if (sample && !r.sampleFilled) { r.branches.forEach((b, i) => { if (emptyBranch(b) && sb[i]) { b.points = sb[i].points.slice(); b.next = sb[i].next.slice(); } }); r.sampleFilled = true; }
   for (let i = r.branches.length; i < SETTINGS.branches.length; i++) r.branches.push(Object.assign({}, SETTINGS.branches[i], sample && sb[i] ? { headline: '', points: sb[i].points.slice(), next: sb[i].next.slice() } : { headline: '', points: ['', '', ''], next: [''] }));
   return r;
 }
