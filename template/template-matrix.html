@@ -158,11 +158,6 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   const G = (D.gallery || []).slice(0, 3);
   if (G.length) h += `<div class="gallery" style="--n:${G.length}">${G.map(g => `<figure><img src="${g.src}" alt="">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
 
-  const L = [...used].filter(k => NAMES[k]);
-  if (L.length || anyDept)
-    h += `<div class="legend"><b style="color:var(--navy)">מקרא:</b>${L.map(k => `<span>${sym(k)}${esc(NAMES[k])}</span>`).join('')}
-      ${anyDept ? '<span style="margin-right:auto"><span class="gold">מסגרת זהב</span> = חלק ממאמץ מחלקתי</span>' : ''}</div>`;
-
   h += `</main><div class="foot"><span>${esc(D.footer)}</span><span><b>${esc(D.department)}</b> · ${esc(D.month)}</span></div>`;
 
   const root = document.getElementById('root');
