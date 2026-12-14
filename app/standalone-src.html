@@ -79,6 +79,12 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #9DB6D8; border-c
 .img { width: 150px; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; cursor: pointer; position: relative; background: var(--soft); }
 .img img { width: 100%; height: 90px; object-fit: cover; display: block; }
 .img .cap { font-size: 11px; padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: ltr; text-align: right; }
+.img.off img { opacity: .4; }
+.img .place { display: flex; border-top: 1px solid var(--line); }
+.img .place button { flex: 1; border: 0; background: #fff; font: inherit; font-size: 11px; padding: 4px 0; cursor: pointer; }
+.img .place button + button { border-right: 1px solid var(--line); }
+.img .place button.on { background: var(--navy); color: #fff; font-weight: 700; }
+.img .place button:disabled { cursor: default; }
 .img.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 .img .badge { position: absolute; top: 6px; right: 6px; background: var(--gold); color: #1b1405; font-weight: 800; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; }
 .img .rm { position: absolute; top: 4px; left: 4px; background: rgba(255,255,255,.9); color: var(--bad); border: 0; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 12px; }
@@ -463,8 +469,16 @@ let userMeta = {}; // this device only: key -> { caption, month }
 const LS_IMGMETA = 'taol-monthly-imgmeta';
 try { userMeta = JSON.parse(localStorage.getItem(LS_IMGMETA)) || {}; } catch (e) {}
 const metaOf = k => cloudImgs[k] || userMeta[k] || {};
+const placeOf = k => (D.heroImages || []).includes(k) ? 'top' : (metaOf(k).month === D.month && !(D.hiddenImgs || []).includes(k)) ? 'end' : 'off';
+function setPlace(k, p) {
+  D.heroImages = (D.heroImages || []).filter(x => x !== k);
+  D.hiddenImgs = (D.hiddenImgs || []).filter(x => x !== k);
+  if (p === 'top') { if (D.heroImages.length >= 2) D.heroImages.shift(); D.heroImages.push(k); }
+  if (p === 'off' && metaOf(k).month === D.month) D.hiddenImgs.push(k);
+}
+const PLACES = [['top', '⬆ למעלה'], ['end', '⬇ בסוף'], ['off', 'לא להציג']];
 // photos of a month, oldest first, for the end of its report
-const galleryOf = month => { const imgs = allImgs(); return Object.keys(imgs).filter(k => metaOf(k).month === month && !(D.heroImages || []).includes(k)).sort((a, b) => (metaOf(a).at || 0) - (metaOf(b).at || 0)).map(k => ({ src: imgs[k], caption: metaOf(k).caption || '' })); };
+const galleryOf = month => { const imgs = allImgs(); return Object.keys(imgs).filter(k => metaOf(k).month === month && !(D.heroImages || []).includes(k) && !(D.hiddenImgs || []).includes(k)).sort((a, b) => (metaOf(a).at || 0) - (metaOf(b).at || 0)).map(k => ({ src: imgs[k], caption: metaOf(k).caption || '' })); };
 const nameOf = r => { const u = (cloud.users || []).find(x => x.email === r.by); return (u && u.name) || String(r.by).split('@')[0]; };
 const allImgs = () => { const o = Object.assign({}, ASSETS.images, userImgs); for (const k in cloudImgs) o[k] = cloudImgs[k].data; return o; };
 const canRemoveImg = k => !!userImgs[k] || (!!cloudImgs[k] && (canAll() || cloudImgs[k].uid === (cloud.user && cloud.user.uid)));
@@ -575,10 +589,11 @@ function renderForm() {
   </section>`;
   h += closed ? `<div class="lock-banner">🔒 הדוח של ${esc(D.month)} סגור והופץ, ולכן אי אפשר לערוך אותו. כדי לשנות משהו לוחצים "פתיחה מחדש לעריכה" למעלה.</div>` : '';
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
-  h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד: עד 3). ${canAll() ? 'לחיצה על תמונה מעבירה אותה למעלה, לכותרת (עד 2), ולחיצה נוספת מחזירה אותה לסוף הדוח' : 'רמ"ח בוחר אילו תמונות עוברות למעלה, לכותרת'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
-    <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''}" data-img="${esc(k)}">
+  h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד: עד 3). ${canAll() ? 'לכל תמונה בוחרים: למעלה בכותרת (עד 2, בלי כיתוב), בסוף הדוח, או לא להציג' : 'רמ"ח בוחר איפה כל תמונה מופיעה'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
+    <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''} ${placeOf(k) === 'off' ? 'off' : ''}">
       ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${canRemoveImg(k) ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button><button class="rm ed" title="עריכת הכיתוב" data-edimg="${esc(k)}">✏️</button>` : ''}
-      <img src="${imgs[k]}"><div class="cap">${esc(metaOf(k).caption || k.replace(/^images\//, ''))}${i >= 0 ? '<br><b>⬆ למעלה, בכותרת</b>' : metaOf(k).month === D.month ? '<br><b>⬇ בסוף הדוח</b>' : metaOf(k).month ? ` · ${esc(metaOf(k).month)}` : ''}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div></div>`; }).join('')}
+      <img src="${imgs[k]}"><div class="cap">${esc(metaOf(k).caption || k.replace(/^images\//, ''))}${metaOf(k).month && metaOf(k).month !== D.month ? ` · ${esc(metaOf(k).month)}` : ''}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div>
+      <div class="place">${PLACES.filter(([p]) => p !== 'end' || metaOf(k).month === D.month).map(([p, l]) => `<button type="button" class="${placeOf(k) === p ? 'on' : ''}" data-place="${p}" data-k="${esc(k)}" ${canAll() ? '' : 'disabled'}>${l}</button>`).join('')}</div></div>`; }).join('')}
       <label class="img upload">+ העלאת תמונה<br>JPG / PNG<input type="file" id="upload" accept="image/*" multiple hidden></label>
     </div></section>`;
   h += `<section class="card" data-scope="all"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
@@ -637,6 +652,8 @@ $('#form').addEventListener('click', e => {
   const r = e.target.closest('[data-open],[data-rmrep],[data-close],[data-reopen],[data-share]'); if (r) return reportAction(r);
   const ed = e.target.closest('[data-edimg]');
   if (ed) { e.stopPropagation(); editCaption(ed.dataset.edimg); return; }
+  const pl = e.target.closest('[data-place]');
+  if (pl) { if (D.status === 'closed' || !canAll()) return; setPlace(pl.dataset.k, pl.dataset.place); renderForm(); changed(); return; }
   const t = e.target.closest('[data-add],[data-del],[data-img],[data-rmimg]'); if (!t) return;
   if (D.status === 'closed') return;
   const sec = t.closest('[data-scope]'); if (sec && sec.classList.contains('ro')) return;
