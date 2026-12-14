@@ -29,6 +29,15 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // uploaded photos, shared by all editors; each one removes their own, רמ"ח/admin any
+    match /images/{id} {
+      allow read: if isAdmin() || approved();
+      allow create: if (isAdmin() || approved())
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+      allow delete: if fullEditor() || (approved() && resource.data.uid == request.auth.uid);
+    }
+
     match /reports/{month} {
       allow read, create: if isAdmin() || approved();
       allow delete: if fullEditor();

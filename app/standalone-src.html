@@ -448,7 +448,43 @@ function blank() {
     branches: S.branches.map(b => ({ name: b.name, icon: b.icon, color: b.color, headline: '', points: ['', '', ''], next: [''] })),
     upcoming: [], footer: '' };
 }
-const allImgs = () => Object.assign({}, ASSETS.images, userImgs);
+// images: built-in + uploaded. With the cloud on, uploads are shared with every editor (Firestore images/{id});
+// without it they stay on this device (userImgs).
+let cloudImgs = {}; // key -> { id, data, uid, by }
+const nameOf = r => { const u = (cloud.users || []).find(x => x.email === r.by); return (u && u.name) || String(r.by).split('@')[0]; };
+const allImgs = () => { const o = Object.assign({}, ASSETS.images, userImgs); for (const k in cloudImgs) o[k] = cloudImgs[k].data; return o; };
+const canRemoveImg = k => !!userImgs[k] || (!!cloudImgs[k] && (canAll() || cloudImgs[k].uid === (cloud.user && cloud.user.uid)));
+async function addImage(k, data) {
+  if (cloud.on) {
+    try {
+      const { doc, setDoc, collection } = cloud.fs, ref = doc(collection(cloud.db, 'images'));
+      const rec = { key: k, data, uid: cloud.user.uid, by: cloud.user.email, at: Date.now() };
+      await setDoc(ref, rec); cloudImgs[k] = Object.assign({ id: ref.id }, rec); return;
+    } catch (e) { console.warn(e); toast('התמונה נשמרה רק במכשיר הזה (השיתוף בענן לא אושר: צריך לעדכן את החוקים ב-Firebase).', true, 8000); }
+  }
+  userImgs[k] = data;
+}
+async function removeImage(k) {
+  if (cloudImgs[k]) { try { await cloud.fs.deleteDoc(cloud.fs.doc(cloud.db, 'images', cloudImgs[k].id)); } catch (e) { console.warn(e); toast('לא הצלחתי למחוק את התמונה מהענן.', true); return; } delete cloudImgs[k]; }
+  delete userImgs[k];
+}
+// live list of shared images; images uploaded on this device before sharing existed move to the cloud once
+function watchImages() {
+  if (cloud.liveImgs) return;
+  let first = true;
+  cloud.liveImgs = cloud.fs.onSnapshot(cloud.fs.collection(cloud.db, 'images'), async snap => {
+    cloudImgs = {}; snap.docs.forEach(d => { const x = d.data(); if (x && x.key && x.data) cloudImgs[x.key] = Object.assign({ id: d.id }, x); });
+    if (first) {
+      first = false;
+      const local = Object.keys(userImgs).filter(k => !cloudImgs[k]);
+      for (const k of local) { const data = userImgs[k]; delete userImgs[k]; await addImage(k, data); }
+      for (const k of Object.keys(userImgs)) if (cloudImgs[k]) delete userImgs[k];
+      try { store.set(LS_IMGS, JSON.stringify(userImgs)); } catch (e) {}
+    }
+    if (!document.activeElement.matches('input, textarea')) renderForm();
+    renderPreview();
+  }, e => console.warn('images', e));
+}
 
 function toast(msg, err, ms = 3500) {
   const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block';
@@ -511,10 +547,10 @@ function renderForm() {
   </section>`;
   h += closed ? `<div class="lock-banner">🔒 הדוח של ${esc(D.month)} סגור והופץ, ולכן אי אפשר לערוך אותו. כדי לשנות משהו לוחצים "פתיחה מחדש לעריכה" למעלה.</div>` : '';
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
-  h += `<section class="card" data-scope="all"><h2>תמונות הכותרת <span class="hint">לחיצה בוחרת / מבטלת, עד 2. הסדר: 1 משמאל, 2 באמצע</span></h2>
+  h += `<section class="card" data-scope="img"><h2>תמונות הכותרת <span class="hint">${canAll() ? 'לחיצה בוחרת / מבטלת, עד 2. הסדר: 1 משמאל, 2 באמצע' : 'אפשר להעלות תמונות. רמ"ח בוחר אילו יופיעו בכותרת'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
     <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''}" data-img="${esc(k)}">
-      ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${userImgs[k] ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button>` : ''}
-      <img src="${imgs[k]}"><div class="cap">${esc(k.replace(/^images\//, ''))}</div></div>`; }).join('')}
+      ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${canRemoveImg(k) ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button>` : ''}
+      <img src="${imgs[k]}"><div class="cap">${esc(k.replace(/^images\//, ''))}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div></div>`; }).join('')}
       <label class="img upload">+ העלאת תמונה<br>JPG / PNG<input type="file" id="upload" accept="image/*" multiple hidden></label>
     </div></section>`;
   h += `<section class="card" data-scope="all"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
@@ -537,6 +573,7 @@ function renderForm() {
   // a branch editor (רע"ן) sees everything but edits only their own branch
   if (!canAll()) {
     $('#form').querySelectorAll('[data-scope]').forEach(sec => {
+      if (sec.dataset.scope === 'img') return;
       const mine = sec.dataset.scope === 'b' + perm.branch;
       sec.classList.toggle('mine', mine); sec.classList.toggle('ro', !mine);
       if (!mine) sec.querySelectorAll('input, textarea, select, button').forEach(x => x.disabled = true);
@@ -558,7 +595,7 @@ $('#form').addEventListener('change', async e => {
   const el = e.target;
   if (el.id === 'upload') {
     for (const f of el.files) {
-      try { let k = 'images/' + f.name, n = 2; while (allImgs()[k]) k = 'images/' + f.name.replace(/(\.\w+)?$/, `-${n++}$1`); userImgs[k] = await shrink(f); toast('התמונה נוספה: ' + f.name); }
+      try { let k = 'images/' + f.name, n = 2; while (allImgs()[k]) k = 'images/' + f.name.replace(/(\.\w+)?$/, `-${n++}$1`); await addImage(k, await shrink(f)); toast('התמונה נוספה: ' + f.name); }
       catch (err) { toast('לא הצלחתי לקרוא את התמונה ' + f.name, true); }
     }
     renderForm(); changed(); return;
@@ -575,12 +612,15 @@ $('#form').addEventListener('click', e => {
   if (t.dataset.rmimg) {
     e.stopPropagation(); const k = t.dataset.rmimg;
     if (!confirm('להסיר את התמונה ' + k.replace(/^images\//, '') + '?')) return;
-    delete userImgs[k]; D.heroImages = D.heroImages.filter(x => x !== k);
+    const was = D.heroImages.includes(k);
+    removeImage(k).then(() => { if (was && canAll()) { D.heroImages = D.heroImages.filter(x => x !== k); changed(); } renderForm(); renderPreview(); });
+    return;
   } else if (t.dataset.add) {
     getP(D, t.dataset.add).push(t.dataset.add === 'upcoming' ? { date: '', text: '' } : '');
   } else if (t.dataset.del) {
     getP(D, t.dataset.del).splice(+t.dataset.i, 1);
   } else if (t.dataset.img) {
+    if (!canAll()) return toast('רק רמ"ח בוחר אילו תמונות יופיעו בכותרת');
     const k = t.dataset.img, i = D.heroImages.indexOf(k);
     if (i >= 0) D.heroImages.splice(i, 1); else { if (D.heroImages.length >= 2) D.heroImages.shift(); D.heroImages.push(k); }
   }
@@ -1369,6 +1409,7 @@ async function cloudInit() {
       }, e => console.warn(e));
     }
     if (!started) { start(); started = true; }
+    watchImages();
     try { await cloudSync(); } catch (e) { console.warn(e); toast('אין חיבור לענן, עובדים על העותק שבמכשיר', true); }
     document.body.classList.remove('gated');
     $('#logoutBtn').style.display = ''; $('#logoutBtn').title = 'מחובר בתור ' + user.email; refreshGroups();
