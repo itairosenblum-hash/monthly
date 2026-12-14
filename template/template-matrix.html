@@ -81,6 +81,21 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 .legend .gold { border: 1.4px solid var(--gold); background: var(--goldbg); padding: 0 2mm; border-radius: 4px; white-space: nowrap; }
 .foot { flex: none; margin: 2.6mm 10mm 5mm; padding-top: 1.6mm; border-top: 2px solid var(--navy); display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--muted); }
 .foot b { color: var(--navy); }
+
+/* head of department's words: a quote card */
+.intro { display: flex !important; gap: 3mm; align-items: flex-start; background: linear-gradient(135deg, #FBF4E2, #FFFDF8 70%) !important; border: 1px solid #EBDDB8; border-right: 5px solid var(--gold) !important; border-radius: 3mm !important; padding: 2.6mm 4mm 2.4mm !important; box-shadow: 0 1px 0 rgba(18,35,61,.04); }
+.intro .q { flex: none; font-size: 3.4em; line-height: .8; font-weight: 900; color: var(--gold); margin-top: .5mm; }
+.intro .ib { flex: 1; min-width: 0; }
+.intro .it { font-weight: 800; color: var(--navy); font-size: .92em; letter-spacing: .02em; margin-bottom: .6mm; }
+.intro .tx { font-weight: 500; color: var(--ink); }
+.intro .sg { text-align: left; margin-top: .8mm; font-size: .88em; color: var(--muted); }
+.intro .sg b { color: var(--navy); }
+/* look ahead: a navy band that stands out */
+.events { background: linear-gradient(135deg, var(--navy), var(--navy-2)); border-radius: 3mm; padding: 2mm 2.4mm; gap: 2mm !important; }
+.events .h { color: #fff !important; gap: 1.4mm; padding: 0 1mm 0 2mm !important; font-size: 1.05em; }
+.events .h svg { width: 1.2em; height: 1.2em; color: var(--gold); }
+.events .ev { background: #fff; border: 0 !important; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.events .ev .d { background: var(--gold) !important; color: var(--navy) !important; }
 </style>
 <script src="content.js"></script>
 <script src="masthead.js"></script>
@@ -128,7 +143,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   <main class="body">`;
 
   if (D.intro && D.intro.text)
-    h += `<section class="intro"><b class="t">${esc(D.intro.title)}:</b>${esc(D.intro.text)} ${(D.intro.signer||D.intro.role) ? `<span class="sig">– <b>${esc(D.intro.signer)}</b>${D.intro.signer&&D.intro.role?', ':''}${esc(D.intro.role)}</span>` : ''}</section>`;
+    h += `<section class="intro"><div class="q">”</div><div class="ib"><div class="it">${esc(D.intro.title)}</div><div class="tx">${esc(D.intro.text)}</div>${(D.intro.signer||D.intro.role) ? `<div class="sg">– <b>${esc(D.intro.signer)}</b>${D.intro.signer&&D.intro.role?', ':''}${esc(D.intro.role)}</div>` : ''}</div></section>`;
 
   const E = (D.efforts || []).filter(e => e.title || e.text);
   if (E.length) {
@@ -153,7 +168,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   </div>`;
 
   if (D.upcoming && D.upcoming.length)
-    h += `<div class="events"><div class="h">במבט קדימה</div>${D.upcoming.slice(0, 4).map(e => `<div class="ev"><span class="d">${esc(e.date)}</span><span>${esc(e.text)}</span></div>`).join('')}</div>`;
+    h += `<div class="events"><div class="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>במבט קדימה</div>${D.upcoming.slice(0, 4).map(e => `<div class="ev"><span class="d">${esc(e.date)}</span><span>${esc(e.text)}</span></div>`).join('')}</div>`;
 
   const G = (D.gallery || []).slice(0, 3);
   if (G.length) h += `<div class="gallery" style="--n:${G.length}">${G.map(g => `<figure><img src="${g.src}" alt="">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
