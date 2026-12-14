@@ -579,7 +579,8 @@ function renderForm() {
   fillBranches(D);
   D.intro = D.intro || { title: 'דבר ראש המחלקה', text: '', signer: '', role: '' };
   D.upcoming = D.upcoming || [];
-  D.heroImages = (D.heroImages || []).filter(k => allImgs()[k]);
+  // keep header photos even when they are not loaded yet: shared photos arrive from the cloud a moment after the page opens
+  D.heroImages = D.heroImages || [];
   const imgs = allImgs();
   const closed = D.status === 'closed';
   const pend = perm.admin && cloud.on ? cloud.users.filter(u => u.status === 'pending').length : 0;
