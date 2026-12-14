@@ -48,6 +48,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .pv-bar { flex: none; display: flex; gap: 6px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line); font-size: 13px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: #fff; padding: 5px 12px; cursor: pointer; }
+.img .rm.ed { top: 30px; color: inherit; }
 .seg button.on { background: var(--navy); color: #fff; }
 .pv-wrap { flex: 1; overflow: auto; position: relative; touch-action: pan-x pan-y; }
 .zoom { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 8px; padding: 1px; }
@@ -478,6 +479,18 @@ async function addImage(k, data, extra = {}) {
   userImgs[k] = data; userMeta[k] = Object.assign({ at: Date.now() }, extra);
   try { localStorage.setItem(LS_IMGMETA, JSON.stringify(userMeta)); } catch (e) {}
 }
+async function editCaption(k) {
+  const m = metaOf(k), caption = await askCaption(allImgs()[k], m.caption || '');
+  if (caption === null || caption === m.caption) return;
+  if (cloudImgs[k]) {
+    try { await cloud.fs.updateDoc(cloud.fs.doc(cloud.db, 'images', cloudImgs[k].id), { caption }); cloudImgs[k].caption = caption; }
+    catch (e) { console.warn(e); toast('לא הצלחתי לשמור את הכיתוב בענן (צריך לעדכן את החוקים ב-Firebase).', true, 8000); return; }
+  } else {
+    userMeta[k] = Object.assign({ month: D.month, at: Date.now() }, userMeta[k], { caption });
+    try { localStorage.setItem(LS_IMGMETA, JSON.stringify(userMeta)); } catch (e) {}
+  }
+  toast('הכיתוב עודכן'); renderForm(); renderPreview();
+}
 async function removeImage(k) {
   if (cloudImgs[k]) { try { await cloud.fs.deleteDoc(cloud.fs.doc(cloud.db, 'images', cloudImgs[k].id)); } catch (e) { console.warn(e); toast('לא הצלחתי למחוק את התמונה מהענן.', true); return; } delete cloudImgs[k]; }
   delete userImgs[k]; delete userMeta[k];
@@ -564,7 +577,7 @@ function renderForm() {
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
   h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד: עד 3). ${canAll() ? 'לחיצה על תמונה שמה אותה גם בכותרת, עד 2' : 'רמ"ח בוחר אילו יופיעו גם בכותרת'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
     <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''}" data-img="${esc(k)}">
-      ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${canRemoveImg(k) ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button>` : ''}
+      ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${canRemoveImg(k) ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button><button class="rm ed" title="עריכת הכיתוב" data-edimg="${esc(k)}">✏️</button>` : ''}
       <img src="${imgs[k]}"><div class="cap">${esc(metaOf(k).caption || k.replace(/^images\//, ''))}${metaOf(k).month ? ` · ${esc(metaOf(k).month)}` : ''}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div></div>`; }).join('')}
       <label class="img upload">+ העלאת תמונה<br>JPG / PNG<input type="file" id="upload" accept="image/*" multiple hidden></label>
     </div></section>`;
@@ -622,6 +635,8 @@ $('#form').addEventListener('change', async e => {
 $('#form').addEventListener('click', e => {
   if (e.target.closest('[data-openusers]')) return openUsers();
   const r = e.target.closest('[data-open],[data-rmrep],[data-close],[data-reopen],[data-share]'); if (r) return reportAction(r);
+  const ed = e.target.closest('[data-edimg]');
+  if (ed) { e.stopPropagation(); editCaption(ed.dataset.edimg); return; }
   const t = e.target.closest('[data-add],[data-del],[data-img],[data-rmimg]'); if (!t) return;
   if (D.status === 'closed') return;
   const sec = t.closest('[data-scope]'); if (sec && sec.classList.contains('ro')) return;
@@ -645,9 +660,9 @@ $('#form').addEventListener('click', e => {
 });
 
 // every uploaded photo gets a caption; it is shown over the photo at the end of the report
-function askCaption(src) {
+function askCaption(src, current = '') {
   return new Promise(done => {
-    $('#capImg').src = src; $('#capMonth').textContent = D.month; const t = $('#capText'); t.value = '';
+    $('#capImg').src = src; $('#capMonth').textContent = D.month; const t = $('#capText'); t.value = current; $('#capOk').textContent = current ? 'שמירה' : 'הוספה';
     const finish = v => { capDlg.close(); $('#capOk').onclick = $('#capCancel').onclick = capDlg.oncancel = t.onkeydown = null; done(v); };
     $('#capOk').onclick = () => { const v = t.value.trim(); if (!v) { t.focus(); toast('צריך לכתוב כיתוב לתמונה', true); return; } finish(v); };
     $('#capCancel').onclick = () => finish(null);

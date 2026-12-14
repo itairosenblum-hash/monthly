@@ -35,6 +35,8 @@ service cloud.firestore {
       allow create: if (isAdmin() || approved())
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+      allow update: if (fullEditor() || (approved() && resource.data.uid == request.auth.uid))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption']);
       allow delete: if fullEditor() || (approved() && resource.data.uid == request.auth.uid);
     }
 
