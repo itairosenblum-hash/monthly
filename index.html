@@ -388,11 +388,57 @@ const LS_REPORTS = 'taol-monthly-reports', LS_DATA = 'taol-monthly-data', LS_IMG
 const SYMS = { truck: ['🚚', 'שינוע'], box: ['📦', 'מלאי והספקה'], people: ['👥', 'כוח אדם'], check: ['📋', 'ביקורת ובקרה'], school: ['🎓', 'הכשרה'], calendar: ['📅', 'תכנון'],
   coins: ['💰', 'תקציב'], wrench: ['🔧', 'אחזקה'], handshake: ['🤝', 'שיתוף פעולה'], chart: ['📊', 'מדדים'], doc: ['📄', 'נהלים ומסמכים'], bus: ['🚌', 'הסעות'],
   shield: ['🛡️', 'כשירות'], anchor: ['⚓', 'ים'], star: ['⭐', 'אחר'] };
-const SYM_WORDS = [['chart', /לוח בקרה|מדד|זמן|זמני|נתונ|צומצ/], ['handshake', /הסכ[םמ]|משותף|שיתוף/], ['box', /מלאי|מחסן|אספק|הספק/],
-  ['truck', /שינוע|משאית|רכב|הובל/], ['bus', /הסע/], ['people', /משרת|כ"א|כוח אדם|קליט|גיוס|שיבוץ/], ['school', /הכשר|קורס|הדרכ|השתלמ/],
-  ['check', /ביקור|תחקיר|בקרה|ממצא/], ['coins', /תקציב|כספ|רכש/], ['wrench', /אחזק|תיקון|מושבת|תחזוק/], ['doc', /נוהל|נהלים|מסמך|פקוד/],
-  ['calendar', /תכנית|תכנון|לו"ז/], ['box', /ציוד/]];
-const guessSym = t => { const m = SYM_WORDS.find(([, r]) => r.test(t)); return m ? m[0] : ''; };
+// ---- symbol "brain": picks a topic symbol for each point ----
+// 1. a weighted Hebrew vocabulary per symbol (word stems, after removing prefixes like ו/ה/ב/ל/מ/ש/כ)
+// 2. it learns: every symbol someone picked by hand, in any report, teaches the words of that point
+// 3. the branch's own field breaks ties, and a row prefers not to repeat the same symbol
+const SYM_LEX = {
+  truck: { 'שינוע': 3, 'משאית': 3, 'הובל': 3, 'רכב': 2, 'צי': 1, 'נהג': 2, 'פריק': 2, 'העמס': 2, 'משלוח': 3, 'הפצ': 1, 'תובל': 3 },
+  box: { 'מלאי': 3, 'מחסן': 3, 'אספק': 3, 'הספק': 3, 'ציוד': 2, 'פריט': 2, 'קטלוג': 2, 'דרישו': 2, 'אחסנ': 3, 'ספיר': 2, 'ניפוק': 3, 'מכרז': 1 },
+  people: { 'משרת': 3, 'כ"א': 3, 'כוח': 1, 'אדם': 1, 'קליט': 3, 'גיוס': 3, 'שיבוץ': 3, 'שובצ': 3, 'נקלט': 3, 'חייל': 2, 'סגל': 2, 'פרט': 1, 'זכאו': 2, 'חופש': 2, 'פניו': 1, 'רווח': 2, 'מצטיינ': 2, 'הוקר': 2 },
+  check: { 'ביקור': 3, 'תחקיר': 3, 'בקרה': 2, 'ממצא': 3, 'כשירו': 2, 'בדיק': 3, 'פיקוח': 2, 'איכו': 2, 'תקינ': 2 },
+  school: { 'הכשר': 3, 'קורס': 3, 'הדרכ': 3, 'השתלמ': 3, 'הוכשר': 3, 'למידה': 2, 'סדנ': 3, 'הסמכ': 3, 'ריענון': 1 },
+  calendar: { 'תכנית': 3, 'תוכנית': 3, 'תכנון': 3, 'לו"ז': 3, 'שנתי': 1, 'יעד': 2, 'רבעונ': 1, 'מועד': 1, 'היערכ': 2 },
+  coins: { 'תקציב': 3, 'כספ': 3, 'רכש': 2, 'עלו': 2, 'הסט': 2, 'חיסכון': 3, 'ש"ח': 3, 'מימון': 3, 'הוצא': 2 },
+  wrench: { 'אחזק': 3, 'תיקון': 3, 'תוקנ': 3, 'מושבת': 3, 'הושבת': 3, 'תחזוק': 3, 'שיפוץ': 3, 'תקל': 3, 'אמצע': 1 },
+  handshake: { 'הסכם': 3, 'הסכמ': 3, 'משותף': 3, 'שיתוף': 3, 'בשיתוף': 3, 'ספקים': 2, 'ספק': 1, 'ממשק': 2, 'תיאום': 2, 'גורמ': 1, 'נחתמ': 2 },
+  chart: { 'לוח בקרה': 5, 'מדד': 3, 'זמן': 2, 'זמני': 2, 'נתונ': 3, 'לוח': 1, 'צומצ': 2, 'שופר': 2, 'שיפור': 2, 'ממוצע': 2, 'סקר': 2, 'שביעו': 2, 'ניתוח': 2, 'דוח': 1 },
+  doc: { 'נוהל': 3, 'נהלי': 3, 'מסמך': 3, 'פקוד': 3, 'הוטמע': 1, 'הנחי': 2, 'טופס': 2, 'עודכנ': 1, 'מקוון': 1, 'הופץ': 1 },
+  bus: { 'הסע': 3, 'הסעו': 3, 'תחבור': 3, 'אוטובוס': 3, 'קו': 1 },
+  shield: { 'כשירו': 2, 'מוכנו': 3, 'ביטחון': 3, 'אבטח': 3, 'בטיחו': 3 },
+  anchor: { 'ספינ': 3, 'צוללת': 3, 'נמל': 3, 'ימי': 2, 'שייט': 3, 'עגינ': 3, 'כלי שיט': 3 },
+};
+const PREFIX = /^(ו|ה|ב|ל|מ|ש|כ|וה|וב|ול|ומ|וש|שה|שב|של|מה|כש|לה|בה)(?=[א-ת]{3})/;
+const symWords = t => String(t || '').replace(/[^\u05D0-\u05EA"׳״\s-]/g, ' ').split(/[\s-]+/).filter(w => w.length > 1).flatMap(w => { const v = [w]; let x = w; for (let k = 0; k < 2; k++) { const y = x.replace(PREFIX, ''); if (y === x) break; v.push(y); x = y; } return v; });
+function symScores(t) {
+  const sc = {}, ws = symWords(t);
+  for (const [k, lex] of Object.entries(SYM_LEX)) for (const [stem, w] of Object.entries(lex)) if (ws.some(x => x.startsWith(stem)) || (stem.includes(' ') && t.includes(stem))) sc[k] = Math.max(sc[k] || 0, 0) + w;
+  // learned from symbols people picked by hand
+  const L = symLearned(); new Set(ws).forEach(x => { const m = L[x]; if (m) for (const k in m) sc[k] = (sc[k] || 0) + 2 * m[k]; });
+  return sc;
+}
+let symLearnCache = null, symLearnKey = '';
+function symLearned() {
+  const all = Object.values(reports || {}).concat(D ? [D] : []), key = all.map(r => r.month + (r.updatedAt || '')).join() + (D ? JSON.stringify(D.branches.map(b => b.pmeta)) : '');
+  if (symLearnCache && key === symLearnKey) return symLearnCache;
+  const L = {}, seen = new Set();
+  all.forEach(r => (r.branches || []).forEach(b => (b.points || []).forEach((p, i) => { const m = (b.pmeta || [])[i]; if (!m || !m.sym || !p) return;
+    const id = m.sym + '|' + p; if (seen.has(id)) return; seen.add(id);
+    new Set(symWords(p)).forEach(x => { if (x.length < 3) return; (L[x] = L[x] || {})[m.sym] = Math.min(3, ((L[x] || {})[m.sym] || 0) + 1); }); })));
+  symLearnCache = L; symLearnKey = key; return L;
+}
+// best symbol for a point; 'avoid' = symbols already used in the same row
+function guessSym(t, branchIcon, avoid) {
+  const sc = symScores(String(t || '')); if (branchIcon && sc[branchIcon]) sc[branchIcon] += 0.5;
+  const ranked = Object.entries(sc).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]); if (!ranked.length) return '';
+  if (avoid && avoid.has(ranked[0][0]) && ranked[1] && ranked[1][1] >= ranked[0][1] * 0.75 && !avoid.has(ranked[1][0])) return ranked[1][0];
+  return ranked[0][0];
+}
+// symbols for a whole row of points, so the same symbol is not repeated without a reason
+function rowSyms(b) {
+  const used = new Set(), pm = b.pmeta || [];
+  return (b.points || []).map((p, i) => { const m = pm[i] || {}; const k = m.sym || guessSym(p, b.icon, used) || b.icon; used.add(k); return k; });
+}
 const symSelect = (p, v, auto) => `<select class="sym-sel" data-p="${p}" title="סמל הנושא (בגרסת המטריצה)"><option value="">${auto && SYMS[auto] ? SYMS[auto][0] + ' אוטומטי' : 'סמל: אוטומטי'}</option>${Object.entries(SYMS).map(([k, [e, l]]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${e} ${l}</option>`).join('')}</select>`;
 const ICONS = { box: 'ארגז', truck: 'משאית', shield: 'מגן', check: 'לוח בדיקה', plan: 'תכנון ותקציב', anchor: 'עוגן' };
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, v) };
@@ -593,7 +639,7 @@ function pointList(bi) {
   const warn = arr.length < 3 ? 'מומלץ לפחות 3' : arr.length > 5 ? 'מומלץ עד 5 (בעמוד אחד הטקסט יקטן)' : '';
   return `<div class="list">${arr.map((x, i) => { const m = b.pmeta[i] || {}; return `<div class="item pt"><span class="num">${i + 1}</span>
       <div class="pt-main"><textarea data-p="branches.${bi}.points.${i}" rows="1" placeholder="נקודה עיקרית (אפשר: כותרת: טקסט)">${esc(x)}</textarea>
-      <div class="pt-opts">${symSelect(`branches.${bi}.pmeta.${i}.sym`, m.sym, guessSym(x))}<label><input type="checkbox" data-p="branches.${bi}.pmeta.${i}.dept" ${m.dept ? 'checked' : ''}> מאמץ מחלקתי</label></div></div>
+      <div class="pt-opts">${symSelect(`branches.${bi}.pmeta.${i}.sym`, m.sym, rowSyms(Object.assign({}, b, { icon: (SETTINGS.branches[bi] || b).icon }))[i])}<label><input type="checkbox" data-p="branches.${bi}.pmeta.${i}.dept" ${m.dept ? 'checked' : ''}> מאמץ מחלקתי</label></div></div>
       <button class="btn del" title="מחיקה" data-del="branches.${bi}.points" data-i="${i}">✕</button></div>`; }).join('')}
     ${warn ? `<div class="warn">${warn}</div>` : ''}
     <button class="btn small" data-add="branches.${bi}.points">+ נקודה</button></div>`;
@@ -672,6 +718,8 @@ $('#form').addEventListener('input', e => {
   const el = e.target, p = el.dataset.p; if (!p || el.tagName === 'SELECT' || el.type === 'checkbox') return;
   setP(D, p, el.type === 'checkbox' ? el.checked : el.value);
   if (el.tagName === 'TEXTAREA') autoGrow(el);
+  const pp = /^branches\.(\d+)\.points\.(\d+)$/.exec(p);
+  if (pp) { const o = el.closest('.item').querySelector('.sym-sel option[value=""]'); const k = rowSyms(Object.assign({}, D.branches[pp[1]], { icon: (SETTINGS.branches[pp[1]] || {}).icon }))[pp[2]]; if (o) o.textContent = SYMS[k] ? SYMS[k][0] + ' אוטומטי' : 'סמל: אוטומטי'; }
   if (/^branches\.\d+\.(color|name)$/.test(p)) el.closest('section').querySelector('h2').innerHTML =
     `<span class="dot" style="background:${esc(getP(D, p.replace(/\w+$/, 'color')))}"></span>${esc(getP(D, p.replace(/\w+$/, 'name')))}`;
   changed();
@@ -756,7 +804,7 @@ function buildDoc(mode) {
   data.branches.forEach((b, i) => Object.assign(b, SETTINGS.branches[i] || {}));
   const full = x => String(x ?? '').trim() !== '';
   data.branches.forEach(b => { const pm = b.pmeta || []; const keep = (b.points || []).map((p, i) => [p, pm[i] || {}]).filter(([p]) => full(p));
-    b.points = keep.map(x => x[0]); b.pmeta = keep.map(([p, m]) => ({ dept: !!m.dept, sym: m.sym || guessSym(p) || b.icon })); b.next = (b.next || []).filter(full); });
+    b.points = keep.map(x => x[0]); const ks = rowSyms({ points: keep.map(x => x[0]), pmeta: keep.map(x => x[1]), icon: b.icon }); b.pmeta = keep.map(([p, m], i) => ({ dept: !!m.dept, sym: ks[i] })); b.next = (b.next || []).filter(full); });
   data.efforts = (data.efforts || []).filter(e => full(e.title) || full(e.text)).map(e => Object.assign({}, e, { sym: e.sym || guessSym((e.title || '') + ' ' + (e.text || '')) || 'star' }));
   data.symbolNames = Object.fromEntries(Object.entries(SYMS).map(([k, v]) => [k, v[1]])); data.symbolNames.plan = 'תכנון ותקציב';
   data.upcoming = (data.upcoming || []).filter(e => full(e.date) || full(e.text));
