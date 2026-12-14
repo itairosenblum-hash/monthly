@@ -465,7 +465,7 @@ const LS_IMGMETA = 'taol-monthly-imgmeta';
 try { userMeta = JSON.parse(localStorage.getItem(LS_IMGMETA)) || {}; } catch (e) {}
 const metaOf = k => cloudImgs[k] || userMeta[k] || {};
 // photos of a month, oldest first, for the end of its report
-const galleryOf = month => { const imgs = allImgs(); return Object.keys(imgs).filter(k => metaOf(k).month === month).sort((a, b) => (metaOf(a).at || 0) - (metaOf(b).at || 0)).map(k => ({ src: imgs[k], caption: metaOf(k).caption || '' })); };
+const galleryOf = month => { const imgs = allImgs(); return Object.keys(imgs).filter(k => metaOf(k).month === month && !(D.heroImages || []).includes(k)).sort((a, b) => (metaOf(a).at || 0) - (metaOf(b).at || 0)).map(k => ({ src: imgs[k], caption: metaOf(k).caption || '' })); };
 const nameOf = r => { const u = (cloud.users || []).find(x => x.email === r.by); return (u && u.name) || String(r.by).split('@')[0]; };
 const allImgs = () => { const o = Object.assign({}, ASSETS.images, userImgs); for (const k in cloudImgs) o[k] = cloudImgs[k].data; return o; };
 const canRemoveImg = k => !!userImgs[k] || (!!cloudImgs[k] && (canAll() || cloudImgs[k].uid === (cloud.user && cloud.user.uid)));
@@ -576,10 +576,10 @@ function renderForm() {
   </section>`;
   h += closed ? `<div class="lock-banner">🔒 הדוח של ${esc(D.month)} סגור והופץ, ולכן אי אפשר לערוך אותו. כדי לשנות משהו לוחצים "פתיחה מחדש לעריכה" למעלה.</div>` : '';
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
-  h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד: עד 3). ${canAll() ? 'לחיצה על תמונה שמה אותה גם בכותרת, עד 2' : 'רמ"ח בוחר אילו יופיעו גם בכותרת'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
+  h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד: עד 3). ${canAll() ? 'לחיצה על תמונה מעבירה אותה למעלה, לכותרת (עד 2), ולחיצה נוספת מחזירה אותה לסוף הדוח' : 'רמ"ח בוחר אילו תמונות עוברות למעלה, לכותרת'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
     <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''}" data-img="${esc(k)}">
       ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${canRemoveImg(k) ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button><button class="rm ed" title="עריכת הכיתוב" data-edimg="${esc(k)}">✏️</button>` : ''}
-      <img src="${imgs[k]}"><div class="cap">${esc(metaOf(k).caption || k.replace(/^images\//, ''))}${metaOf(k).month ? ` · ${esc(metaOf(k).month)}` : ''}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div></div>`; }).join('')}
+      <img src="${imgs[k]}"><div class="cap">${esc(metaOf(k).caption || k.replace(/^images\//, ''))}${i >= 0 ? '<br><b>⬆ למעלה, בכותרת</b>' : metaOf(k).month === D.month ? '<br><b>⬇ בסוף הדוח</b>' : metaOf(k).month ? ` · ${esc(metaOf(k).month)}` : ''}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div></div>`; }).join('')}
       <label class="img upload">+ העלאת תמונה<br>JPG / PNG<input type="file" id="upload" accept="image/*" multiple hidden></label>
     </div></section>`;
   h += `<section class="card" data-scope="all"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
