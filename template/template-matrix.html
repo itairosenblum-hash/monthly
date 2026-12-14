@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>סיכום חודשי – מטריצה</title>
+<style>
+@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(fonts/heebo-hebrew.woff2) format('woff2'); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(fonts/heebo-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+:root { --navy:#12233D; --navy-2:#1C3557; --ink:#1E2633; --muted:#5F6B7A; --line:#E3E6EB; --soft:#F5F6F8; --gold:#D4A84B; --goldbg:#FBF7EC; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media screen { body { background: #D9DCE1; padding: 24px 0; } .page { margin: 0 auto; box-shadow: 0 4px 24px rgba(0,0,0,.15); } }
+
+/* the whole page; font-size here is auto-reduced by script if content overflows */
+.page { width: 210mm; height: 297mm; overflow: hidden; background: #fff; display: flex; flex-direction: column; font-size: 9.5pt; line-height: 1.32; }
+
+.mast { position: relative; overflow: hidden; background: linear-gradient(135deg, var(--navy), var(--navy-2)); color: #fff; height: 34mm; flex: none; display: flex; }
+.mast .t { flex: 1; padding: 5mm 10mm 0 0; position: relative; z-index: 1; }
+.mast h1 { margin: 0; font-size: 22pt; font-weight: 900; line-height: 1.05; }
+.mast h1 span { color: var(--gold); }
+.mast .m { font-size: 12pt; font-weight: 300; margin-top: 1.5mm; }
+.mast .photos { width: 50%; display: flex; clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%); }
+.mast .photos div { flex: 1; background-size: cover; background-position: center; }
+.mast .photos div + div { border-right: 2px solid var(--navy); }
+.mast svg.pattern { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .09; }
+.sample-badge { position: absolute; top: 2mm; left: 50%; transform: translateX(-50%) rotate(-2deg); z-index: 3; background: #E5484D; color: #fff; font-weight: 700; font-size: 8pt; padding: 1px 10px; border-radius: 4px; }
+.bar { display: flex; height: 3px; flex: none; }
+.bar i { flex: 1; }
+
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2.6mm; padding: 4mm 10mm 0; }
+.intro { padding: 2mm 4mm; border-right: 4px solid var(--gold); background: #FBF8F1; border-radius: 0 0 0 3mm; }
+.intro b.t { color: var(--navy); font-weight: 800; margin-left: 1.5mm; }
+.intro .sig { color: var(--muted); font-size: .9em; white-space: nowrap; }
+.sec { display: flex; align-items: center; gap: 2mm; font-weight: 800; color: var(--navy); font-size: 1.08em; flex: none; }
+.sec::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.sec small { font-weight: 400; color: var(--muted); font-size: .85em; }
+
+/* department-wide efforts */
+.efforts { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2.6mm; flex: none; }
+.eff { border: 1.4px solid var(--gold); background: var(--goldbg); border-radius: 2.5mm; padding: 2mm 2.4mm; display: flex; gap: 2mm; min-width: 0; }
+.eff .sym { background: var(--navy); }
+.eff h4 { margin: 0 0 .5mm; font-size: 1.05em; color: var(--navy); }
+.eff p { margin: 0; }
+.eff .who { display: flex; gap: 1mm; margin-top: 1mm; flex-wrap: wrap; }
+.eff .who span { font-size: .78em; padding: 0 1.6mm; border-radius: 6px; color: #fff; background: var(--c); }
+
+/* the matrix: one row per branch, one cell per topic, last column: next month */
+.matrix { display: grid; gap: 1.6mm; flex: 1; min-height: 0; }
+.br { background: var(--c); color: #fff; border-radius: 2.5mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; text-align: center; font-weight: 800; font-size: 1.02em; line-height: 1.1; padding: 1.5mm; min-height: 0; }
+.br .bi { width: 7mm; height: 7mm; border-radius: 50%; background: rgba(255,255,255,.2); display: grid; place-items: center; }
+.br .bi svg { width: 4.2mm; height: 4.2mm; }
+.cell { border: 1px solid var(--line); border-radius: 2.5mm; padding: 1.6mm 1.9mm; display: flex; flex-direction: column; gap: .8mm; background: #fff; position: relative; min-height: 0; min-width: 0; overflow: hidden; }
+.cell .sym { background: var(--c); }
+.cell.dept { border: 1.4px solid var(--gold); background: var(--goldbg); overflow: visible; }
+.cell.dept .dtag { position: absolute; top: -1.7mm; left: 2mm; background: var(--gold); color: #2a1d00; font-size: .68em; font-weight: 800; padding: 0 1.4mm; border-radius: 4px; line-height: 1.5; }
+.cell.empty { background: var(--soft); border-style: dashed; }
+.cell b { color: var(--ink); line-height: 1.2; }
+.sym { width: 6mm; height: 6mm; border-radius: 1.6mm; display: grid; place-items: center; flex: none; }
+.sym svg { width: 3.9mm; height: 3.9mm; }
+.next { background: var(--soft); border-radius: 2.5mm; padding: 1.6mm 1.9mm; font-size: .9em; min-height: 0; overflow: hidden; }
+.next u { text-decoration: none; display: block; font-weight: 800; color: var(--c); margin-bottom: .5mm; }
+.next div { position: relative; padding-right: 2.4mm; margin-bottom: .4mm; line-height: 1.25; }
+.next div::before { content: "‹"; position: absolute; right: 0; color: var(--c); font-weight: 800; }
+
+.events { display: flex; gap: 2.4mm; align-items: stretch; flex: none; }
+.events .h { flex: none; display: flex; align-items: center; font-weight: 800; color: var(--navy); }
+.ev { flex: 1; border: 1px solid var(--line); border-radius: 2.5mm; padding: 1.4mm 2mm; display: flex; gap: 2mm; align-items: center; font-size: .88em; line-height: 1.2; }
+.ev .d { flex: none; background: var(--navy); color: #fff; font-weight: 800; border-radius: 1.5mm; padding: .6mm 1.4mm; direction: ltr; }
+
+.gallery { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2.4mm; flex: none; }
+.gallery figure { margin: 0; position: relative; height: 24mm; border-radius: 2.5mm; overflow: hidden; }
+.gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gallery figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 4mm 2.5mm 1.4mm; color: #fff; font-size: 8pt; font-weight: 600; line-height: 1.25; background: linear-gradient(0deg, rgba(8,20,40,.85), rgba(8,20,40,0)); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 1mm 3mm; font-size: .78em; color: var(--muted); align-items: center; flex: none; }
+.legend span { display: inline-flex; align-items: center; gap: 1mm; }
+.legend .sym { width: 4.2mm; height: 4.2mm; border-radius: 1.2mm; background: var(--muted); }
+.legend .sym svg { width: 2.9mm; height: 2.9mm; }
+.legend .gold { border: 1.4px solid var(--gold); background: var(--goldbg); padding: 0 2mm; border-radius: 4px; white-space: nowrap; }
+.foot { flex: none; margin: 2.6mm 10mm 5mm; padding-top: 1.6mm; border-top: 2px solid var(--navy); display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--muted); }
+.foot b { color: var(--navy); }
+</style>
+<script src="content.js"></script>
+<script src="masthead.js"></script>
+</head>
+<body>
+<div class="page" id="root"></div>
+<script>
+(function () {
+  const D = window.DATA;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  // branch icons (same as the other versions) and topic symbols
+  const I = {
+    anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13M8 10h8"/><path d="M5 13a7 7 0 0 0 14 0"/>',
+    plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8 17v-3M12 17v-5M16 17v-2"/>',
+    shield: '<path d="M12 3 5 6v5.5c0 4.3 3 7.8 7 9.5 4-1.7 7-5.2 7-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
+    truck: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.7"/><circle cx="17" cy="17.5" r="1.7"/>',
+    box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+    people: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 14.2c2.3-.4 4.4 1.1 5 4.3"/>',
+    check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4"/><path d="m8.8 13 2.2 2.2 4.2-4.4"/>',
+    school: '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c1.6 1.6 3.4 2.3 5.5 2.3s3.9-.7 5.5-2.3V11"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
+    coins: '<ellipse cx="12" cy="6.5" rx="7" ry="2.8"/><path d="M5 6.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"/><path d="M5 11.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"/>',
+    wrench: '<path d="M14 4a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3l9-9a4 4 0 0 1-2-2z"/>',
+    handshake: '<path d="M3 12l4-4 4 2 3-2 4 1 3 3-6 6-3-2-2 1z"/><path d="M11 10l3 3"/>',
+    chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+    bus: '<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/>',
+    doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  };
+  const NAMES = D.symbolNames || {};
+  const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[k] || I.star}</svg>`;
+  const sym = k => `<span class="sym">${svg(k)}</span>`;
+  const used = new Set();
+  // "title: text" shows the title in bold
+  const split = p => { const m = /^([^:]{2,40}):\s*(.+)$/s.exec(p); return m ? [m[1], m[2]] : ['', p]; };
+
+  const IMGS = D.heroImages || [];
+  const pattern = `<svg class="pattern" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 14h28" stroke="#fff"/><circle cx="14" cy="14" r="2" fill="#fff"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>`;
+  let h = `<header class="mast">${IMGS.length ? '' : pattern}
+    ${D.sample ? '<div class="sample-badge">דוגמה – תוכן להמחשה בלבד</div>' : ''}
+    <div class="t"><h1>סיכום חודשי<br><span>${esc(D.department)}</span></h1><div class="m">${esc(D.month)}</div></div>
+    ${IMGS.length ? `<div class="photos">${IMGS.map(u => `<div style="background-image:url('${u}')"></div>`).join('')}</div>` : ''}
+  </header>
+  <div class="bar">${D.branches.map(b => `<i style="background:${b.color}"></i>`).join('')}</div>
+  <main class="body">`;
+
+  if (D.intro && D.intro.text)
+    h += `<section class="intro"><b class="t">${esc(D.intro.title)}:</b>${esc(D.intro.text)} ${(D.intro.signer||D.intro.role) ? `<span class="sig">– <b>${esc(D.intro.signer)}</b>${D.intro.signer&&D.intro.role?', ':''}${esc(D.intro.role)}</span>` : ''}</section>`;
+
+  const E = (D.efforts || []).filter(e => e.title || e.text);
+  if (E.length) {
+    h += `<div class="sec">מאמצים מחלקתיים <small>נושאים שכמה ענפים עובדים עליהם יחד</small></div>
+    <div class="efforts" style="--n:${Math.min(E.length, 3)}">${E.map(e => { used.add(e.sym || 'star'); return `<div class="eff">${sym(e.sym || 'star')}<div><h4>${esc(e.title)}</h4>${e.text ? `<p>${esc(e.text)}</p>` : ''}
+      ${(e.who || []).length ? `<div class="who">${e.who.filter(i => D.branches[i]).map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join('')}</div>` : ''}</div></div>`; }).join('')}</div>`;
+  }
+
+  const B = D.branches;
+  const cols = Math.max(1, Math.min(5, Math.max(...B.map(b => (b.points || []).length))));
+  const anyDept = B.some(b => (b.pmeta || []).some((m, i) => m && m.dept && (b.points || [])[i]));
+  h += `<div class="sec">עיקרי הדברים לפי ענף <small>כל משבצת היא נושא, עם הסמל שלו</small></div>
+  <div class="matrix" style="grid-template-columns: 23mm repeat(${cols}, 1fr) 29mm; grid-template-rows: repeat(${B.length}, minmax(0, 1fr))">
+  ${B.map(b => `<div class="br" style="--c:${b.color}"><span class="bi">${svg(b.icon)}</span>${esc(b.name)}</div>` +
+    Array.from({ length: cols }, (_, i) => {
+      const p = (b.points || [])[i]; if (!p) return '<div class="cell empty"></div>';
+      const meta = (b.pmeta || [])[i] || {};
+      const k = meta.sym || b.icon; used.add(k); const [t, x] = split(p);
+      return `<div class="cell ${meta.dept ? 'dept' : ''}" style="--c:${b.color}">${meta.dept ? '<span class="dtag">מאמץ מחלקתי</span>' : ''}${sym(k)}${t ? `<b>${esc(t)}</b>` : ''}<span>${esc(x)}</span></div>`;
+    }).join('') +
+    `<div class="next" style="--c:${b.color}"><u>בחודש הבא</u>${(b.next || []).map(x => `<div>${esc(x)}</div>`).join('')}</div>`).join('')}
+  </div>`;
+
+  if (D.upcoming && D.upcoming.length)
+    h += `<div class="events"><div class="h">במבט קדימה</div>${D.upcoming.slice(0, 4).map(e => `<div class="ev"><span class="d">${esc(e.date)}</span><span>${esc(e.text)}</span></div>`).join('')}</div>`;
+
+  const G = (D.gallery || []).slice(0, 3);
+  if (G.length) h += `<div class="gallery" style="--n:${G.length}">${G.map(g => `<figure><img src="${g.src}" alt="">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+
+  const L = [...used].filter(k => NAMES[k]);
+  if (L.length || anyDept)
+    h += `<div class="legend"><b style="color:var(--navy)">מקרא:</b>${L.map(k => `<span>${sym(k)}${esc(NAMES[k])}</span>`).join('')}
+      ${anyDept ? '<span style="margin-right:auto"><span class="gold">מסגרת זהב</span> = חלק ממאמץ מחלקתי</span>' : ''}</div>`;
+
+  h += `</main><div class="foot"><span>${esc(D.footer)}</span><span><b>${esc(D.department)}</b> · ${esc(D.month)}</span></div>`;
+
+  const root = document.getElementById('root');
+  root.innerHTML = h;
+  document.title = `סיכום חודשי – ${D.department} – ${D.month}`;
+
+  // auto-fit: shrink the text until every cell fits on the one page
+  const fit = () => {
+    let size = 9.5;
+    const over = () => [...root.querySelectorAll('.body, .cell, .next, .br, .eff')].some(el => el.scrollHeight > el.clientHeight + 1);
+    while (over() && size > 6) { size -= 0.2; root.style.fontSize = size + 'pt'; }
+    window.__fitted = size;
+  };
+  const refit = () => { root.style.fontSize = ''; fit(); };
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { refit(); setTimeout(refit, 400); });
+})();
+</script>
+</body>
+</html>

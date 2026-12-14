@@ -13,6 +13,7 @@ const pageNums = '@page { @bottom-center { content: counter(pages) " / " counter
 const templates = {
   one: fs.readFileSync(T('template-onepage.html'), 'utf8'),
   two: fs.readFileSync(T('template.html'), 'utf8').replace('</style>', pageNums),
+  matrix: fs.readFileSync(T('template-matrix.html'), 'utf8'),
 };
 // static Heebo weights, embedded into PDFs so the text stays real text
 const pdfFonts = {};

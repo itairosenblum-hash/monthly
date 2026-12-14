@@ -71,6 +71,11 @@ input:focus, textarea:focus, select:focus { outline: 2px solid #9DB6D8; border-c
 .row > * { flex: 1; }
 .list .item { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 6px; }
 .list .item textarea, .list .item input { flex: 1; }
+.list .item .pt-main { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.list .item .pt-opts { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12px; color: var(--muted); }
+.list .item .pt-opts label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.list .item .pt-opts input[type=checkbox] { flex: none; width: auto; margin: 0; }
+.sym-sel { font: inherit; font-size: 12px; padding: 2px 4px; border-radius: 6px; border: 1px solid #ccc; max-width: 170px; }
 .list .item .num { flex: none; width: 20px; text-align: center; padding-top: 8px; color: var(--muted); font-size: 12px; }
 .list .item input.date { flex: none; width: 80px; text-align: center; direction: ltr; }
 .warn { color: #B26A00; font-size: 12px; margin: 2px 0 6px; }
@@ -292,7 +297,7 @@ fieldset.locked:disabled { opacity: .6; }
   <div class="preview">
     <div class="pv-bar">
       <b>תצוגה מקדימה</b>
-      <span class="seg"><button data-v="one" class="on">עמוד אחד</button><button data-v="two">שני עמודים</button></span>
+      <span class="seg"><button data-v="one" class="on">עמוד אחד</button><button data-v="two">שני עמודים</button><button data-v="matrix">מטריצה</button></span>
       <span class="zoom" title="זום לתצוגה המקדימה (גם צביטה בטלפון, או Ctrl + גלגלת)"><button id="zOut" aria-label="הקטנה">−</button><span id="zVal">100%</span><button id="zIn" aria-label="הגדלה">+</button><button id="zFit" title="התאמה לרוחב">⤢</button></span>
       <span class="spacer"></span>
       <span class="hint" id="fitInfo"></span>
@@ -378,6 +383,16 @@ const LS_SETTINGS = 'taol-monthly-settings', DEPARTMENT = 'מחלקת תאו"ל'
 const defaultSettings = () => ({ introTitle: 'דבר ראש המחלקה', signer: '', branches: ASSETS.sample.branches.map(b => ({ name: b.name, icon: b.icon, color: b.color })) });
 let SETTINGS = null;
 const LS_REPORTS = 'taol-monthly-reports', LS_DATA = 'taol-monthly-data', LS_IMGS = 'taol-monthly-images', LS_HELP = 'taol-monthly-nohelp';
+// topic symbols for the matrix version
+const SYMS = { truck: ['🚚', 'שינוע'], box: ['📦', 'מלאי והספקה'], people: ['👥', 'כוח אדם'], check: ['📋', 'ביקורת ובקרה'], school: ['🎓', 'הכשרה'], calendar: ['📅', 'תכנון'],
+  coins: ['💰', 'תקציב'], wrench: ['🔧', 'אחזקה'], handshake: ['🤝', 'שיתוף פעולה'], chart: ['📊', 'מדדים'], doc: ['📄', 'נהלים ומסמכים'], bus: ['🚌', 'הסעות'],
+  shield: ['🛡️', 'כשירות'], anchor: ['⚓', 'ים'], star: ['⭐', 'אחר'] };
+const SYM_WORDS = [['chart', /לוח בקרה|מדד|זמן|זמני|נתונ|צומצ/], ['handshake', /הסכ[םמ]|משותף|שיתוף/], ['box', /מלאי|מחסן|אספק|הספק/],
+  ['truck', /שינוע|משאית|רכב|הובל/], ['bus', /הסע/], ['people', /משרת|כ"א|כוח אדם|קליט|גיוס|שיבוץ/], ['school', /הכשר|קורס|הדרכ|השתלמ/],
+  ['check', /ביקור|תחקיר|בקרה|ממצא/], ['coins', /תקציב|כספ|רכש/], ['wrench', /אחזק|תיקון|מושבת|תחזוק/], ['doc', /נוהל|נהלים|מסמך|פקוד/],
+  ['calendar', /תכנית|תכנון|לו"ז/], ['box', /ציוד/]];
+const guessSym = t => { const m = SYM_WORDS.find(([, r]) => r.test(t)); return m ? m[0] : ''; };
+const symSelect = (p, v, auto) => `<select class="sym-sel" data-p="${p}" title="סמל הנושא (בגרסת המטריצה)"><option value="">${auto && SYMS[auto] ? SYMS[auto][0] + ' אוטומטי' : 'סמל: אוטומטי'}</option>${Object.entries(SYMS).map(([k, [e, l]]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${e} ${l}</option>`).join('')}</select>`;
 const ICONS = { box: 'ארגז', truck: 'משאית', shield: 'מגן', check: 'לוח בדיקה', plan: 'תכנון ותקציב', anchor: 'עוגן' };
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, v) };
 let reports = {}, D, userImgs = {}, view = 'one', saveTimer = null, renderTimer = null;
@@ -539,7 +554,7 @@ function toast(msg, err, ms = 3500) {
   clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', ms);
 }
 const getP = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
-const setP = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
+const setP = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k] ?? (a[k] = {}), o)[last] = v; };
 
 // ---------- storage ----------
 function load() {
@@ -571,6 +586,16 @@ function field(label, path, opts = {}) {
     ? `<textarea data-p="${path}" rows="${opts.rows || 2}" placeholder="${esc(opts.ph || '')}">${esc(v)}</textarea>`
     : `<input type="text" data-p="${path}" value="${esc(v)}" placeholder="${esc(opts.ph || '')}">`;
   return `<label class="f"><span>${label}</span>${ctl}</label>`;
+}
+function pointList(bi) {
+  const b = D.branches[bi]; b.pmeta = b.pmeta || []; const arr = b.points || [];
+  const warn = arr.length < 3 ? 'מומלץ לפחות 3' : arr.length > 5 ? 'מומלץ עד 5 (בעמוד אחד הטקסט יקטן)' : '';
+  return `<div class="list">${arr.map((x, i) => { const m = b.pmeta[i] || {}; return `<div class="item pt"><span class="num">${i + 1}</span>
+      <div class="pt-main"><textarea data-p="branches.${bi}.points.${i}" rows="1" placeholder="נקודה עיקרית (אפשר: כותרת: טקסט)">${esc(x)}</textarea>
+      <div class="pt-opts">${symSelect(`branches.${bi}.pmeta.${i}.sym`, m.sym, guessSym(x))}<label><input type="checkbox" data-p="branches.${bi}.pmeta.${i}.dept" ${m.dept ? 'checked' : ''}> מאמץ מחלקתי</label></div></div>
+      <button class="btn del" title="מחיקה" data-del="branches.${bi}.points" data-i="${i}">✕</button></div>`; }).join('')}
+    ${warn ? `<div class="warn">${warn}</div>` : ''}
+    <button class="btn small" data-add="branches.${bi}.points">+ נקודה</button></div>`;
 }
 function list(path, opts) {
   const arr = getP(D, path) || [];
@@ -608,10 +633,19 @@ function renderForm() {
   D.branches.forEach((b, bi) => {
     const st = SETTINGS.branches[bi] || b;
     h += `<section class="card" data-scope="b${bi}"><h2><span class="dot" style="background:${esc(st.color)}"></span>${esc(st.name)}</h2>
-      <label class="f"><span>עיקרי הדברים (3–5 נקודות)</span></label>${list(`branches.${bi}.points`, { area: true, min: 3, max: 5, addLabel: 'נקודה', ph: 'נקודה עיקרית' })}
+      <label class="f"><span>עיקרי הדברים (3–5 נקודות) <span class="hint">הסמל ו"מאמץ מחלקתי" מופיעים בגרסת המטריצה</span></span></label>${pointList(bi)}
       <label class="f" style="margin-top:10px"><span>בחודש הבא</span></label>${list(`branches.${bi}.next`, { addLabel: 'פריט', ph: 'מה מתוכנן לחודש הבא' })}
     </section>`;
   });
+  D.efforts = D.efforts || [];
+  h += `<section class="card" data-scope="all"><h2>מאמצים מחלקתיים <span class="hint">נושאים שכמה ענפים עובדים עליהם יחד. מופיעים בראש גרסת המטריצה</span></h2>
+    <div class="list">${D.efforts.map((e, i) => `<div class="item eff-item"><span class="num">${i + 1}</span><div class="pt-main">
+      <input type="text" data-p="efforts.${i}.title" value="${esc(e.title)}" placeholder="שם המאמץ">
+      <textarea data-p="efforts.${i}.text" rows="1" placeholder="משפט אחד: מה נעשה החודש">${esc(e.text)}</textarea>
+      <div class="pt-opts">${symSelect(`efforts.${i}.sym`, e.sym, guessSym((e.title || '') + ' ' + (e.text || '')))}
+        ${D.branches.map((b, bi) => `<label><input type="checkbox" data-eff="${i}" data-bi="${bi}" ${(e.who || []).includes(bi) ? 'checked' : ''}> ${esc((SETTINGS.branches[bi] || b).name)}</label>`).join('')}</div></div>
+      <button class="btn del" title="מחיקה" data-del="efforts" data-i="${i}">✕</button></div>`).join('')}
+    <button class="btn small" data-add="efforts">+ מאמץ מחלקתי</button></div></section>`;
   h += `<section class="card" data-scope="all"><h2>במבט קדימה – אירועי החודש הבא <span class="hint">אופציונלי, עד 4 מומלץ</span></h2>
     <div class="list">${D.upcoming.map((e, i) => `<div class="item">
       <input type="text" class="date" data-p="upcoming.${i}.date" value="${esc(e.date)}" placeholder="08.12">
@@ -634,7 +668,7 @@ function renderForm() {
 const autoGrow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
 
 $('#form').addEventListener('input', e => {
-  const el = e.target, p = el.dataset.p; if (!p) return;
+  const el = e.target, p = el.dataset.p; if (!p || el.tagName === 'SELECT' || el.type === 'checkbox') return;
   setP(D, p, el.type === 'checkbox' ? el.checked : el.value);
   if (el.tagName === 'TEXTAREA') autoGrow(el);
   if (/^branches\.\d+\.(color|name)$/.test(p)) el.closest('section').querySelector('h2').innerHTML =
@@ -651,6 +685,7 @@ $('#form').addEventListener('change', async e => {
     }
     renderForm(); changed(); return;
   }
+  if (el.dataset.eff !== undefined) { const e = D.efforts[+el.dataset.eff], bi = +el.dataset.bi; e.who = (e.who || []).filter(x => x !== bi); if (el.checked) { e.who.push(bi); e.who.sort((a, b) => a - b); } changed(); return; }
   if (el.dataset.p === 'month') { switchMonth(el.value); return; }
   if (el.dataset.p && (el.tagName === 'SELECT' || el.type === 'checkbox')) { setP(D, el.dataset.p, el.type === 'checkbox' ? el.checked : el.value); changed(); }
 });
@@ -671,16 +706,17 @@ $('#form').addEventListener('click', e => {
     removeImage(k).then(() => { if (was && canAll()) { D.heroImages = D.heroImages.filter(x => x !== k); changed(); } renderForm(); renderPreview(); });
     return;
   } else if (t.dataset.add) {
-    getP(D, t.dataset.add).push(t.dataset.add === 'upcoming' ? { date: '', text: '' } : '');
+    getP(D, t.dataset.add).push(t.dataset.add === 'upcoming' ? { date: '', text: '' } : t.dataset.add === 'efforts' ? { title: '', text: '', sym: '', who: [] } : '');
   } else if (t.dataset.del) {
     getP(D, t.dataset.del).splice(+t.dataset.i, 1);
+    const pm = /^branches\.(\d+)\.points$/.exec(t.dataset.del); if (pm && D.branches[pm[1]].pmeta) D.branches[pm[1]].pmeta.splice(+t.dataset.i, 1);
   } else if (t.dataset.img) {
     if (!canAll()) return toast('רק רמ"ח בוחר אילו תמונות יופיעו בכותרת');
     const k = t.dataset.img, i = D.heroImages.indexOf(k);
     if (i >= 0) D.heroImages.splice(i, 1); else { if (D.heroImages.length >= 2) D.heroImages.shift(); D.heroImages.push(k); }
   }
   renderForm(); changed();
-  if (t.dataset.add) { const arr = getP(D, t.dataset.add); const el = $(`[data-p="${t.dataset.add}.${arr.length - 1}${t.dataset.add === 'upcoming' ? '.date' : ''}"]`); el && el.focus(); }
+  if (t.dataset.add) { const arr = getP(D, t.dataset.add); const el = $(`[data-p="${t.dataset.add}.${arr.length - 1}${t.dataset.add === 'upcoming' ? '.date' : t.dataset.add === 'efforts' ? '.title' : ''}"]`); el && el.focus(); }
 });
 
 // every uploaded photo gets a caption; it is shown over the photo at the end of the report
@@ -718,7 +754,10 @@ function buildDoc(mode) {
     intro: Object.assign({}, D.intro, { title: SETTINGS.introTitle, signer: SETTINGS.signer, role: ROLE }), heroImages: D.heroImages.map(k => imgs[k]).filter(Boolean) });
   data.branches.forEach((b, i) => Object.assign(b, SETTINGS.branches[i] || {}));
   const full = x => String(x ?? '').trim() !== '';
-  data.branches.forEach(b => { b.points = (b.points || []).filter(full); b.next = (b.next || []).filter(full); });
+  data.branches.forEach(b => { const pm = b.pmeta || []; const keep = (b.points || []).map((p, i) => [p, pm[i] || {}]).filter(([p]) => full(p));
+    b.points = keep.map(x => x[0]); b.pmeta = keep.map(([p, m]) => ({ dept: !!m.dept, sym: m.sym || guessSym(p) || b.icon })); b.next = (b.next || []).filter(full); });
+  data.efforts = (data.efforts || []).filter(e => full(e.title) || full(e.text)).map(e => Object.assign({}, e, { sym: e.sym || guessSym((e.title || '') + ' ' + (e.text || '')) || 'star' }));
+  data.symbolNames = Object.fromEntries(Object.entries(SYMS).map(([k, v]) => [k, v[1]])); data.symbolNames.plan = 'תכנון ותקציב';
   data.upcoming = (data.upcoming || []).filter(e => full(e.date) || full(e.text));
   data.gallery = galleryOf(D.month);
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
@@ -794,9 +833,9 @@ function fitPreview() {
   filler.style.height = h * s + 'px'; filler.style.width = Math.max(0, 860 * s) + 'px';
 }
 function showFit() {
-  if (view !== 'one') return;
+  if (view === 'two') return;
   let f = null; try { f = pv.contentWindow.__fitted; } catch (e) {}
-  $('#fitInfo').textContent = view === 'one' && f ? (f < 10.95 ? `הטקסט הוקטן ל-${f.toFixed(1)}pt כדי להיכנס בעמוד` : 'הכול נכנס בגודל מלא') : '';
+  $('#fitInfo').textContent = f ? (f < (view === 'matrix' ? 9.45 : 10.95) ? `הטקסט הוקטן ל-${f.toFixed(1)}pt כדי להיכנס בעמוד` : 'הכול נכנס בגודל מלא') : '';
 }
 window.addEventListener('resize', fitPreview);
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
@@ -810,7 +849,7 @@ function doPrint() {
   if ($('#noHelp').checked) try { store.set(LS_HELP, '1'); } catch (e) {}
   if (renderTimer) { renderPreview(); setTimeout(doPrint, 800); return; }
   const oldTitle = document.title;
-  const name = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : ''}`);
+  const name = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : view === 'matrix' ? ' - מטריצה' : ''}`);
   document.title = name; try { pv.contentDocument.title = name; } catch (e) {}
   pv.contentWindow.focus(); pv.contentWindow.print();
   setTimeout(() => document.title = oldTitle, 1000);
@@ -833,7 +872,7 @@ async function snapshot(noText) {
     #root{margin:0!important;box-shadow:none!important;padding-bottom:0!important}`
     + (noText ? `#root *{-webkit-text-fill-color:transparent!important;text-shadow:none!important} #root *::before,#root *::after{-webkit-text-fill-color:currentColor!important}` : '');
   clone.querySelector('head').appendChild(fix);
-  const h = Math.ceil(view === 'one' ? PAGE_H : sheet.offsetHeight - 14 * MM);
+  const h = Math.ceil(view !== 'two' ? PAGE_H : sheet.offsetHeight - 14 * MM);
   const xhtml = new XMLSerializer().serializeToString(clone);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${PAGE_W}" height="${h}"><foreignObject x="0" y="0" width="100%" height="100%">${xhtml}</foreignObject></svg>`;
   const img = new Image();
@@ -872,7 +911,7 @@ function pageCuts(h, blocks) {
   return pages;
 }
 function paginate({ canvas, h, blocks }) {
-  if (view === 'one') return [canvas];
+  if (view !== 'two') return [canvas];
   const pages = pageCuts(h, blocks);
   return pages.map((p, i) => {
     const c = document.createElement('canvas'); c.width = Math.round(PAGE_W * SCALE); c.height = Math.round(PAGE_H * SCALE);
@@ -984,7 +1023,7 @@ async function buildTextPdf(snap) {
     }
     return k;
   };
-  const pages = view === 'one' ? [{ y: 0, cut: PAGE_H, first: true }] : pageCuts(snap.h, snap.blocks);
+  const pages = view !== 'two' ? [{ y: 0, cut: PAGE_H, first: true }] : pageCuts(snap.h, snap.blocks);
   const imgs = paginate(snap), PT = 0.75, W = PAGE_W * PT, H = PAGE_H * PT;
   const pdfPages = [];
   for (const c of imgs) {
@@ -1016,7 +1055,7 @@ function download(blob, name) {
 }
 async function buildFiles(kind) {
   if (renderTimer) { renderPreview(); await new Promise(r => setTimeout(r, 900)); }
-  const base = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : ''}`);
+  const base = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : view === 'matrix' ? ' - מטריצה' : ''}`);
   if (kind === 'pdf') return [{ blob: await makePdf(), name: base + '.pdf' }];
   const pages = paginate(await snapshot());
   const out = [];
@@ -1027,7 +1066,7 @@ async function exportAs(kind, btn) {
   const old = btn.textContent; btn.disabled = true; btn.textContent = 'מכין…';
   try {
     if (renderTimer) { renderPreview(); await new Promise(r => setTimeout(r, 900)); }
-    const base = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : ''}`);
+    const base = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : view === 'matrix' ? ' - מטריצה' : ''}`);
     if (kind === 'pdf') { const b = await makePdf(); download(b, base + '.pdf'); if (!b.picture) toast('✓ PDF ירד לתיקיית ההורדות'); return; }
     const pages = paginate(await snapshot());
     for (let i = 0; i < pages.length; i++) {
