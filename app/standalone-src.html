@@ -297,6 +297,13 @@ fieldset.locked:disabled { opacity: .6; }
   <div id="gateForm"></div>
   <div class="who" id="gateWho"></div>
 </div></div>
+<dialog id="capDlg">
+  <h3>כיתוב לתמונה</h3>
+  <img id="capImg" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:10px">
+  <p style="margin:0 0 8px">התמונה תופיע בסוף הדוח של <b id="capMonth"></b>, עם הכיתוב עליה.</p>
+  <label class="f"><span>כיתוב (חובה)</span><input type="text" class="in" id="capText" maxlength="90" placeholder="למשל: תרגיל אספקה משותף בבסיס חיפה"></label>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="capOk">הוספה</button><button class="btn small" id="capCancel">ביטול</button></div>
+</dialog>
 <dialog id="askDlg">
   <h3>בקשת מילוי ב-WhatsApp</h3>
   <p style="margin:0 0 12px">בוחרים חודש, ונפתחת הודעה מוכנה עם קישור שפותח את הדוח של אותו חודש.</p>
@@ -450,23 +457,31 @@ function blank() {
 }
 // images: built-in + uploaded. With the cloud on, uploads are shared with every editor (Firestore images/{id});
 // without it they stay on this device (userImgs).
-let cloudImgs = {}; // key -> { id, data, uid, by }
+let cloudImgs = {}; // key -> { id, data, uid, by, caption, month }
+let userMeta = {}; // this device only: key -> { caption, month }
+const LS_IMGMETA = 'taol-monthly-imgmeta';
+try { userMeta = JSON.parse(localStorage.getItem(LS_IMGMETA)) || {}; } catch (e) {}
+const metaOf = k => cloudImgs[k] || userMeta[k] || {};
+// photos of a month, oldest first, for the end of its report
+const galleryOf = month => { const imgs = allImgs(); return Object.keys(imgs).filter(k => metaOf(k).month === month).sort((a, b) => (metaOf(a).at || 0) - (metaOf(b).at || 0)).map(k => ({ src: imgs[k], caption: metaOf(k).caption || '' })); };
 const nameOf = r => { const u = (cloud.users || []).find(x => x.email === r.by); return (u && u.name) || String(r.by).split('@')[0]; };
 const allImgs = () => { const o = Object.assign({}, ASSETS.images, userImgs); for (const k in cloudImgs) o[k] = cloudImgs[k].data; return o; };
 const canRemoveImg = k => !!userImgs[k] || (!!cloudImgs[k] && (canAll() || cloudImgs[k].uid === (cloud.user && cloud.user.uid)));
-async function addImage(k, data) {
+async function addImage(k, data, extra = {}) {
   if (cloud.on) {
     try {
       const { doc, setDoc, collection } = cloud.fs, ref = doc(collection(cloud.db, 'images'));
-      const rec = { key: k, data, uid: cloud.user.uid, by: cloud.user.email, at: Date.now() };
+      const rec = Object.assign({ key: k, data, uid: cloud.user.uid, by: cloud.user.email, at: Date.now() }, extra);
       await setDoc(ref, rec); cloudImgs[k] = Object.assign({ id: ref.id }, rec); return;
     } catch (e) { console.warn(e); toast('התמונה נשמרה רק במכשיר הזה (השיתוף בענן לא אושר: צריך לעדכן את החוקים ב-Firebase).', true, 8000); }
   }
-  userImgs[k] = data;
+  userImgs[k] = data; userMeta[k] = Object.assign({ at: Date.now() }, extra);
+  try { localStorage.setItem(LS_IMGMETA, JSON.stringify(userMeta)); } catch (e) {}
 }
 async function removeImage(k) {
   if (cloudImgs[k]) { try { await cloud.fs.deleteDoc(cloud.fs.doc(cloud.db, 'images', cloudImgs[k].id)); } catch (e) { console.warn(e); toast('לא הצלחתי למחוק את התמונה מהענן.', true); return; } delete cloudImgs[k]; }
-  delete userImgs[k];
+  delete userImgs[k]; delete userMeta[k];
+  try { localStorage.setItem(LS_IMGMETA, JSON.stringify(userMeta)); } catch (e) {}
 }
 // live list of shared images; images uploaded on this device before sharing existed move to the cloud once
 function watchImages() {
@@ -477,7 +492,7 @@ function watchImages() {
     if (first) {
       first = false;
       const local = Object.keys(userImgs).filter(k => !cloudImgs[k]);
-      for (const k of local) { const data = userImgs[k]; delete userImgs[k]; await addImage(k, data); }
+      for (const k of local) { const data = userImgs[k], m = userMeta[k] || {}; delete userImgs[k]; delete userMeta[k]; await addImage(k, data, m.caption ? { caption: m.caption, month: m.month } : {}); }
       for (const k of Object.keys(userImgs)) if (cloudImgs[k]) delete userImgs[k];
       try { store.set(LS_IMGS, JSON.stringify(userImgs)); } catch (e) {}
     }
@@ -547,10 +562,10 @@ function renderForm() {
   </section>`;
   h += closed ? `<div class="lock-banner">🔒 הדוח של ${esc(D.month)} סגור והופץ, ולכן אי אפשר לערוך אותו. כדי לשנות משהו לוחצים "פתיחה מחדש לעריכה" למעלה.</div>` : '';
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
-  h += `<section class="card" data-scope="img"><h2>תמונות הכותרת <span class="hint">${canAll() ? 'לחיצה בוחרת / מבטלת, עד 2. הסדר: 1 משמאל, 2 באמצע' : 'אפשר להעלות תמונות. רמ"ח בוחר אילו יופיעו בכותרת'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
+  h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד: עד 3). ${canAll() ? 'לחיצה על תמונה שמה אותה גם בכותרת, עד 2' : 'רמ"ח בוחר אילו יופיעו גם בכותרת'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
     <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''}" data-img="${esc(k)}">
       ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${canRemoveImg(k) ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button>` : ''}
-      <img src="${imgs[k]}"><div class="cap">${esc(k.replace(/^images\//, ''))}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div></div>`; }).join('')}
+      <img src="${imgs[k]}"><div class="cap">${esc(metaOf(k).caption || k.replace(/^images\//, ''))}${metaOf(k).month ? ` · ${esc(metaOf(k).month)}` : ''}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div></div>`; }).join('')}
       <label class="img upload">+ העלאת תמונה<br>JPG / PNG<input type="file" id="upload" accept="image/*" multiple hidden></label>
     </div></section>`;
   h += `<section class="card" data-scope="all"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
@@ -595,7 +610,8 @@ $('#form').addEventListener('change', async e => {
   const el = e.target;
   if (el.id === 'upload') {
     for (const f of el.files) {
-      try { let k = 'images/' + f.name, n = 2; while (allImgs()[k]) k = 'images/' + f.name.replace(/(\.\w+)?$/, `-${n++}$1`); await addImage(k, await shrink(f)); toast('התמונה נוספה: ' + f.name); }
+      try { let k = 'images/' + f.name, n = 2; while (allImgs()[k]) k = 'images/' + f.name.replace(/(\.\w+)?$/, `-${n++}$1`); const data = await shrink(f), caption = await askCaption(data); if (caption === null) continue;
+        await addImage(k, data, { caption, month: D.month }); toast('התמונה נוספה: ' + caption); }
       catch (err) { toast('לא הצלחתי לקרוא את התמונה ' + f.name, true); }
     }
     renderForm(); changed(); return;
@@ -628,6 +644,19 @@ $('#form').addEventListener('click', e => {
   if (t.dataset.add) { const arr = getP(D, t.dataset.add); const el = $(`[data-p="${t.dataset.add}.${arr.length - 1}${t.dataset.add === 'upcoming' ? '.date' : ''}"]`); el && el.focus(); }
 });
 
+// every uploaded photo gets a caption; it is shown over the photo at the end of the report
+function askCaption(src) {
+  return new Promise(done => {
+    $('#capImg').src = src; $('#capMonth').textContent = D.month; const t = $('#capText'); t.value = '';
+    const finish = v => { capDlg.close(); $('#capOk').onclick = $('#capCancel').onclick = capDlg.oncancel = t.onkeydown = null; done(v); };
+    $('#capOk').onclick = () => { const v = t.value.trim(); if (!v) { t.focus(); toast('צריך לכתוב כיתוב לתמונה', true); return; } finish(v); };
+    $('#capCancel').onclick = () => finish(null);
+    capDlg.oncancel = e => { e.preventDefault(); finish(null); };
+    t.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#capOk').click(); } };
+    capDlg.showModal(); t.focus();
+  });
+}
+
 // resize uploaded photos so the file and the browser storage stay small
 function shrink(file) {
   return new Promise((ok, bad) => {
@@ -652,6 +681,7 @@ function buildDoc(mode) {
   const full = x => String(x ?? '').trim() !== '';
   data.branches.forEach(b => { b.points = (b.points || []).filter(full); b.next = (b.next || []).filter(full); });
   data.upcoming = (data.upcoming || []).filter(e => full(e.date) || full(e.text));
+  data.gallery = galleryOf(D.month);
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   return ASSETS.templates[mode]
     .replace(/url\(fonts\/heebo-hebrew\.woff2\)/g, `url(${ASSETS.fonts.hebrew})`)
