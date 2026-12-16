@@ -197,6 +197,11 @@ dialog ol { padding-right: 20px; margin: 0 0 16px; line-height: 1.7; }
 .pill { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 20px; padding: 2px 10px; }
 .pill.draft { background: #FFF4DB; color: #8A5A00; }
 .pill.closed { background: #E3F4E8; color: #1F6B3A; }
+.rp-act .btn.small.gold { background: var(--gold, #D4A84B); border-color: transparent; color: #2a1d00; }
+.pill.back { background: #FBE3E3; color: #9B1C1C; }
+.rv { margin: 8px 0; padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+.rv.wait { background: #FFF4DB; color: #6B4600; } .rv.ok { background: #E3F4E8; color: #1F6B3A; } .rv.back { background: #FDF0F0; color: #8A1C1C; }
+.rv .note { white-space: pre-wrap; margin-top: 4px; color: var(--ink, #1E2633); } .rv .rp-act { margin-top: 8px; }
 .rep-list { display: flex; flex-direction: column; gap: 6px; }
 .rep-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .rep-row .m { font-weight: 700; min-width: 96px; }
@@ -322,6 +327,11 @@ fieldset.locked:disabled { opacity: .6; }
   <p style="margin:0 0 8px">התמונה תופיע בסוף הדוח של <b id="capMonth"></b>, עם הכיתוב עליה.</p>
   <label class="f"><span>כיתוב (חובה)</span><input type="text" class="in" id="capText" maxlength="90" placeholder="למשל: תרגיל אספקה משותף בבסיס חיפה"></label>
   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="capOk">הוספה</button><button class="btn small" id="capCancel">ביטול</button></div>
+</dialog>
+<dialog id="rvDlg">
+  <h3>החזרה לתיקון</h3>
+  <label class="f"><span>מה צריך לתקן?</span><textarea id="rvText" rows="5"></textarea></label>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="rvOk">החזרה עם ההערות</button><button class="btn small" id="rvCancel">ביטול</button></div>
 </dialog>
 <dialog id="askDlg">
   <h3>בקשת מילוי ב-WhatsApp</h3>
@@ -454,8 +464,24 @@ const monthIndex = m => { const [n, y] = String(m).split(' '); return (+y || 0) 
 const fmtDate = t => t ? new Date(t).toLocaleDateString('he-IL') : '';
 // status of a report: closed, ready (all branches filled), in progress, or draft (nothing filled yet)
 const filled = b => (b.points || []).some(p => String(p).trim());
+// approval by רמ"ח before distribution: r.review = { state: sent | approved | changes, at, by, note, sig }
+// sig is a fingerprint of the content that was approved, so a later edit shows that the approval is out of date
+function contentSig(r) {
+  const full = x => String(x ?? '').trim() !== '';
+  const t = JSON.stringify([(r.branches || []).map(b => [(b.points || []).map((p, i) => { const m = (b.pmeta || [])[i] || {}; return [p, m.sym || '', !!m.dept]; }).filter(x => full(x[0])), (b.next || []).filter(full)]),
+    (r.intro || {}).text || '', (r.upcoming || []).map(e => [e.date, e.text]).filter(e => full(e[0]) || full(e[1])),
+    (r.efforts || []).map(e => [e.title, e.text, e.sym || '', e.who || []]).filter(e => full(e[0]) || full(e[1])), r.heroImages || [], r.hiddenImgs || []]);
+  let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h + '-' + t.length;
+}
+const approvedNow = r => !!r.review && r.review.state === 'approved' && r.review.sig === contentSig(r);
+const canSendReview = () => cloud.on && perm.admin;
+const canReview = () => cloud.on && perm.role === 'ramach' && !perm.admin;
 function repStatus(r) {
   if (r.status === 'closed') return { k: 'closed', l: '✓ הופץ', cls: 'closed' };
+  const v = r.review;
+  if (v && v.state === 'sent') return { k: 'sent', l: 'ממתין לאישור רמ"ח', cls: 'draft' };
+  if (v && v.state === 'changes') return { k: 'changes', l: 'הוחזר לתיקון', cls: 'back' };
+  if (approvedNow(r)) return { k: 'approved', l: '✓ אושר להפצה', cls: 'closed' };
   const n = (r.branches || []).filter(filled).length, all = (r.branches || []).length;
   if (n && n === all) return { k: 'ready', l: 'מוכן להפצה', cls: 'ready' };
   if (n) return { k: 'prep', l: 'בהכנה', cls: 'prep' };
@@ -471,16 +497,29 @@ function reportsCard() {
   const prog = D.branches.map((b, i) => { const s2 = SETTINGS.branches[i] || b;
     return `<span class="rp-b ${filled(b) ? 'ok' : ''} ${!canAll() && i === perm.branch ? 'me' : ''}" style="--c:${esc(s2.color)}" title="${filled(b) ? 'מולא' : 'עוד לא מולא'}"><i></i>${esc(s2.name.replace(/^ענף /, ''))}</span>`; }).join('');
   let act = '';
+  const v = !closed && D.review, send = canSendReview() && !closed;
+  const sendBtn = send ? `<button class="btn small ${st.k === 'ready' || st.k === 'changes' ? 'gold' : ''}" data-rv="send">📨 ${v ? 'שליחה חוזרת לאישור רמ"ח' : 'שליחה לרמ"ח לאישור'}</button>` : '';
   if (canAll()) act = closed
     ? '<button class="btn small" data-share="1">📤 שליחה שוב ב-WhatsApp</button><button class="btn small" data-reopen="1">🔓 פתיחה מחדש לעריכה</button>'
-    : `<button class="btn small ${st.k === 'ready' ? 'gold' : ''}" data-share="1">📤 הפצה ב-WhatsApp</button><button class="btn small" data-close="1">✓ סימון כהופץ</button>`;
+    : sendBtn + `<button class="btn small ${st.k === 'approved' || (st.k === 'ready' && !send) ? 'gold' : ''}" data-share="1">📤 הפצה ב-WhatsApp</button><button class="btn small" data-close="1">✓ סימון כהופץ</button>`;
   else if (!closed) { const mine = filled(D.branches[perm.branch] || {}); act = `<div class="hint">${mine ? '✓ מילאת את הענף שלך. אפשר לעדכן עד שהדוח יופץ.' : '✎ הענף שלך עוד לא מולא. ממלאים למטה, בכרטיס המודגש.'}</div>`; }
+  let rv = '';
+  if (v && canAll()) {
+    const on = fmtDate(v.at), who = v.by ? ' · ' + esc(nameOf(v)) : '';
+    if (v.state === 'sent') rv = canReview()
+      ? '<div class="rv wait"><b>הדוח ממתין לאישור שלך.</b> עוברים על התצוגה המקדימה, ואז:<div class="rp-act"><button class="btn small gold" data-rv="approve">✓ מאשר/ת להפצה</button><button class="btn small" data-rv="back">↩ החזרה עם הערות</button></div></div>'
+      : `<div class="rv wait">📨 נשלח לאישור רמ"ח ב-${on}. האישור או ההערות יופיעו כאן. <button class="btn small" data-rv="cancel">ביטול הבקשה</button></div>`;
+    else if (v.state === 'changes') rv = `<div class="rv back"><b>↩ הוחזר לתיקון</b> ${on}${who}<div class="note">${esc(v.note)}</div></div>`;
+    else rv = approvedNow(D) ? `<div class="rv ok">✓ <b>אושר להפצה</b> ${on}${who}</div>`
+      : `<div class="rv back">⚠ הדוח אושר ב-${on}${who}, אבל התוכן השתנה מאז. ${send ? 'כדאי לשלוח שוב לאישור.' : ''}${canReview() ? '<div class="rp-act"><button class="btn small gold" data-rv="approve">✓ אישור הגרסה המעודכנת</button></div>' : ''}</div>`;
+    if (canReview() && v.state !== 'sent') rv += '<button class="btn small" data-rv="tell" style="margin-top:6px">💬 עדכון ב-WhatsApp על ההחלטה</button>';
+  }
   return `<section class="card reports"><h2>הדוחות שלי</h2>
-    <p class="rp-steps">דוח אחד לכל חודש: <span class="pill draft">טיוטה</span> ← <span class="pill prep">בהכנה</span> ← <span class="pill ready">מוכן להפצה</span> ← <span class="pill closed">✓ הופץ</span></p>
+    <p class="rp-steps">דוח אחד לכל חודש: <span class="pill draft">טיוטה</span> ← <span class="pill prep">בהכנה</span> ← <span class="pill ready">מוכן להפצה</span> ← <span class="pill draft">אישור רמ"ח</span> ← <span class="pill closed">✓ הופץ</span></p>
     <div class="rp-cur">
       <div class="t"><b>${esc(D.month)}</b><span class="pill ${st.cls}">${st.l}</span><span class="spacer"></span><span class="sub">${esc(sub)}</span></div>
       <div class="rp-prog">${prog}</div>
-      <div class="rp-act">${act}</div>
+      ${rv}<div class="rp-act">${act}</div>
     </div>
     ${months.length ? `<div class="hint" style="margin-bottom:6px">דוחות קודמים</div><div class="rep-list">${months.map(m => { const r = reports[m], s3 = repStatus(fillBranches(clone(r))); return `<div class="rep-row">
       <span class="m">${esc(m)}</span><span class="pill ${s3.cls}">${s3.l}</span>${dots(r)}
@@ -493,15 +532,29 @@ function openReport(m) { save(); D = clone(reports[m]); renderForm(); save(); re
 function switchMonth(m) {
   const from = D.month; D.month = from; save();
   if (reports[m]) { D = clone(reports[m]); toast('נפתח הדוח השמור של ' + m); }
-  else { D = clone(D); D.month = m; D.status = 'draft'; delete D.closedAt; toast('נפתח דוח חדש ל-' + m + ', על בסיס הדוח של ' + from); }
+  else { D = clone(D); D.month = m; D.status = 'draft'; delete D.closedAt; delete D.review; toast('נפתח דוח חדש ל-' + m + ', על בסיס הדוח של ' + from); }
   renderForm(); save(); renderPreview();
 }
 function closeReport() { D.status = 'closed'; D.closedAt = Date.now(); renderForm(); save(); toast('✓ הדוח של ' + D.month + ' סומן כסגור והופץ'); }
+function setReview(v, msg) { D.review = Object.assign({ at: Date.now(), by: cloud.user ? cloud.user.email : '' }, v); renderForm(); save(); toast(msg, false, 6000); }
+function reviewAction(t) {
+  const a = t.dataset.rv; if (D.status === 'closed') return;
+  if (a === 'send' && canSendReview()) sendForReview(t);
+  else if (a === 'cancel' && canSendReview()) { delete D.review; renderForm(); save(); toast('בקשת האישור בוטלה'); }
+  else if (a === 'approve' && canReview()) { if (confirm('לאשר את הדוח של ' + D.month + ' להפצה?')) setReview({ state: 'approved', sig: contentSig(D) }, '✓ הדוח אושר להפצה'); }
+  else if (a === 'back' && canReview()) { $('#rvText').value = ''; rvDlg.showModal(); }
+  else if (a === 'tell' && D.review) {
+    const ok = D.review.state === 'approved';
+    window.open('https://wa.me/?text=' + encodeURIComponent((ok ? '✓ הדוח החודשי של ' + D.month + ' אושר להפצה.' : 'הדוח החודשי של ' + D.month + ' הוחזר לתיקון:\n' + D.review.note) + '\n' + SITE + '?month=' + encodeURIComponent(D.month)), '_blank');
+  }
+}
+$('#rvOk').onclick = () => { const n = $('#rvText').value.trim(); if (!n) { $('#rvText').focus(); toast('צריך לכתוב מה לתקן', true); return; } rvDlg.close(); if (canReview() && D.status !== 'closed') setReview({ state: 'changes', note: n }, 'הדוח הוחזר לתיקון עם ההערות'); };
+$('#rvCancel').onclick = () => rvDlg.close();
 function reportAction(t) {
   if (t.dataset.share) distribute(t);
   else if (t.dataset.open) openReport(t.dataset.open);
   else if (t.dataset.close && canAll()) { if (confirm('לסמן את הדוח של ' + D.month + ' כסגור והופץ? אחרי זה הוא יינעל לעריכה.')) closeReport(); }
-  else if (t.dataset.reopen && canAll()) { D.status = 'draft'; delete D.closedAt; renderForm(); save(); toast('הדוח פתוח שוב לעריכה'); }
+  else if (t.dataset.reopen && canAll()) { D.status = 'draft'; delete D.closedAt; delete D.review; renderForm(); save(); toast('הדוח פתוח שוב לעריכה'); }
   else if (t.dataset.rmrep && canAll()) {
     const m = t.dataset.rmrep; if (!confirm('למחוק את הדוח של ' + m + ' מהמכשיר? אי אפשר לשחזר אותו.')) return;
     delete reports[m]; store.set(LS_REPORTS, JSON.stringify(reports)); cloudDelete(m);
@@ -662,7 +715,8 @@ function renderForm() {
   const imgs = allImgs();
   const closed = D.status === 'closed';
   const pend = perm.admin && cloud.on ? cloud.users.filter(u => u.status === 'pending').length : 0;
-  let h = (pend ? `<div class="lock-banner" style="background:#FFF3D6;color:#8A5A00;cursor:pointer" data-openusers="1">🔔 ${pend === 1 ? 'בקשת הרשאה אחת ממתינה' : pend + ' בקשות הרשאה ממתינות'} לאישורך – לחצו לפתיחת ניהול המשתמשים</div>` : '') + reportsCard();
+  let h = (pend ? `<div class="lock-banner" style="background:#FFF3D6;color:#8A5A00;cursor:pointer" data-openusers="1">🔔 ${pend === 1 ? 'בקשת הרשאה אחת ממתינה' : pend + ' בקשות הרשאה ממתינות'} לאישורך – לחצו לפתיחת ניהול המשתמשים</div>` : '')
+    + (canReview() ? Object.keys(reports).filter(m => m !== D.month && reports[m].status !== 'closed' && (reports[m].review || {}).state === 'sent').map(m => `<div class="lock-banner" style="background:#FFF3D6;color:#8A5A00;cursor:pointer" data-open="${esc(m)}">📨 הדוח של ${esc(m)} ממתין לאישורך – לחצו לפתיחה</div>`).join('') : '') + reportsCard();
   h += `<section class="card"><h2>כללי</h2>
     <div class="row">${monthSelect()}</div>
   </section>`;
@@ -740,6 +794,7 @@ $('#form').addEventListener('change', async e => {
 });
 $('#form').addEventListener('click', e => {
   if (e.target.closest('[data-openusers]')) return openUsers();
+  const rv = e.target.closest('[data-rv]'); if (rv) return reviewAction(rv);
   const r = e.target.closest('[data-open],[data-rmrep],[data-close],[data-reopen],[data-share]'); if (r) return reportAction(r);
   const ed = e.target.closest('[data-edimg]');
   if (ed) { e.stopPropagation(); editCaption(ed.dataset.edimg); return; }
@@ -1127,25 +1182,35 @@ async function exportAs(kind, btn) {
   } catch (e) { console.error(e); toast('ההורדה נכשלה. אפשר להשתמש ב"הדפסה" ← שמירה כ-PDF.', true, 7000); }
   finally { btn.disabled = false; btn.textContent = old; }
 }
-// distribute: share the PDF itself (phone share sheet → WhatsApp); otherwise download it and open WhatsApp
+// share the PDF itself (phone share sheet → WhatsApp); otherwise download it and open WhatsApp. false = the person cancelled
+async function sharePdf(text) {
+  const [{ blob, name }] = await buildFiles('pdf');
+  const file = new File([blob], name, { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name, text }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  download(blob, name);
+  window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n(הקובץ ירד – צריך לצרף אותו להודעה)'), '_blank');
+  toast('ה-PDF ירד. ב-WhatsApp מצרפים אותו להודעה עם 📎', false, 7000);
+  return true;
+}
 async function distribute(btn) {
+  if (canSendReview() && D.status !== 'closed' && !approvedNow(D) && !confirm('הרמ"ח עוד לא אישר את הגרסה הזו של הדוח. להפיץ בכל זאת?')) return;
   const old = btn.textContent; btn.disabled = true; btn.textContent = 'מכין…';
   try {
-    const [{ blob, name }] = await buildFiles('pdf');
-    const text = 'מצורף הסיכום החודשי של ' + D.department + ' – ' + D.month;
-    const file = new File([blob], name, { type: 'application/pdf' });
-    let shared = false;
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: name, text }); shared = true; }
-      catch (e) { if (e.name === 'AbortError') return; }
-    }
-    if (!shared) {
-      download(blob, name);
-      window.open('https://wa.me/?text=' + encodeURIComponent(text + ' (הקובץ ירד – צריך לצרף אותו להודעה)'), '_blank');
-      toast('ה-PDF ירד. ב-WhatsApp מצרפים אותו להודעה עם 📎', false, 7000);
-    }
+    if (!await sharePdf('מצורף הסיכום החודשי של ' + D.department + ' – ' + D.month)) return;
     if (D.status !== 'closed' && canAll() && confirm('לסמן את הדוח של ' + D.month + ' כסגור והופץ?')) closeReport();
   } catch (e) { console.error(e); toast('ההפצה נכשלה. אפשר להוריד PDF ולשלוח ידנית.', true, 7000); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+// admin: send the report to רמ"ח for approval before it is distributed
+async function sendForReview(btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = 'מכין…';
+  try {
+    const text = 'הסיכום החודשי של ' + D.department + ' – ' + D.month + ' מוכן לאישורך לפני הפצה.\nלאישור או להערות: ' + SITE + '?month=' + encodeURIComponent(D.month);
+    if (await sharePdf(text)) setReview({ state: 'sent' }, 'הדוח סומן כממתין לאישור רמ"ח');
+  } catch (e) { console.error(e); toast('השליחה נכשלה. אפשר להוריד PDF ולשלוח ידנית.', true, 7000); }
   finally { btn.disabled = false; btn.textContent = old; }
 }
 $('#distBtn').onclick = e => distribute(e.currentTarget);
