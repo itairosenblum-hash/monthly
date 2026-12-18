@@ -179,10 +179,20 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   root.innerHTML = h;
   document.title = `סיכום חודשי – ${D.department} – ${D.month}`;
 
+  // row heights follow content: measure each branch row's natural height (its tallest cell),
+  // then share the matrix height in that proportion, so short rows shrink and long rows get room
+  const M = root.querySelector('.matrix');
+  const rows = () => {
+    if (!M) return;
+    M.style.flex = 'none'; M.style.gridTemplateRows = `repeat(${B.length}, auto)`;
+    const hs = [...M.querySelectorAll('.br')].map(el => Math.max(1, el.getBoundingClientRect().height));
+    M.style.flex = ''; M.style.gridTemplateRows = hs.map(x => `minmax(0, ${x.toFixed(2)}fr)`).join(' ');
+  };
+
   // auto-fit: shrink the text until every cell fits on the one page
   const fit = () => {
     let size = 9.5;
-    const over = () => [...root.querySelectorAll('.body, .cell, .next, .br, .eff')].some(el => el.scrollHeight > el.clientHeight + 1);
+    const over = () => { rows(); return [...root.querySelectorAll('.body, .cell, .next, .br, .eff')].some(el => el.scrollHeight > el.clientHeight + 1); };
     while (over() && size > 6) { size -= 0.2; root.style.fontSize = size + 'pt'; }
     window.__fitted = size;
   };
