@@ -78,6 +78,8 @@ body {
 .b-head { display: flex; align-items: center; gap: 3.5mm; padding: 3mm 5mm; background: var(--c); color: #fff; }
 .b-icon { width: 10mm; height: 10mm; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; flex: none; }
 .b-icon svg { width: 5.5mm; height: 5.5mm; }
+.b-icon.logo { width: 13mm; height: 13mm; background: #fff; padding: .4mm; box-shadow: 0 0 0 1px rgba(255,255,255,.5); }
+.b-icon.logo img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 50%; }
 .b-name { font-size: 14pt; font-weight: 800; line-height: 1.1; }
 .b-headof { font-size: 8.5pt; opacity: .85; }
 .b-num { margin-right: auto; font-size: 22pt; font-weight: 900; opacity: .25; line-height: 1; }
@@ -160,6 +162,9 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .62em; wi
   };
   const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ICONS.check}</svg>`;
 
+  // branch logos (images/): shown instead of the branch symbol when the branch has one
+  const LOGO = b => b.logo || (/לוגיסטיקה/.test(b.name) ? 'images/logo-logistics.png' : /הספקה/.test(b.name) ? 'images/logo-supply.png' : '');
+
   const pattern = `<svg class="pattern" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 14h28" stroke="#fff" stroke-width="1"/><circle cx="14" cy="14" r="2" fill="#fff"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>`;
 
   const IMGS = D.heroImages || [];
@@ -194,7 +199,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .62em; wi
   D.branches.forEach((b, i) => {
     h += `<article class="branch" style="--c:${b.color}">
       <div class="b-head">
-        <div class="b-icon">${icon(b.icon)}</div>
+        ${LOGO(b) ? `<div class="b-icon logo"><img src="${LOGO(b)}" alt=""></div>` : `<div class="b-icon">${icon(b.icon)}</div>`}
         <div class="b-name">${esc(b.name)}</div>
       </div>
       <div class="b-body">

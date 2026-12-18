@@ -45,6 +45,8 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 .b-head .b-icon svg { width: 4.2mm; height: 4.2mm; }
 .b-icon { width: 8.5mm; height: 8.5mm; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; flex: none; }
 .b-icon svg { width: 4.8mm; height: 4.8mm; }
+.b-head .b-icon.logo { width: 9.5mm; height: 9.5mm; background: #fff; padding: .4mm; box-shadow: 0 0 0 1px rgba(255,255,255,.5); }
+.b-head .b-icon.logo img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 50%; }
 .b-name { font-size: 1.3em; font-weight: 800; line-height: 1.1; }
 .b-headof { font-size: .8em; opacity: .85; }
 .b-metric { margin-right: auto; text-align: left; line-height: 1; }
@@ -123,6 +125,9 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
     check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4"/><path d="m8.8 13 2.2 2.2 4.2-4.4"/>'
   };
   const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ICONS.check}</svg>`;
+
+  // branch logos (images/): shown instead of the branch symbol when the branch has one
+  const LOGO = b => b.logo || (/לוגיסטיקה/.test(b.name) ? 'images/logo-logistics.png' : /הספקה/.test(b.name) ? 'images/logo-supply.png' : '');
   const pattern = `<svg class="pattern" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 14h28" stroke="#fff"/><circle cx="14" cy="14" r="2" fill="#fff"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>`;
 
   const IMGS = D.heroImages || [];
@@ -142,7 +147,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
   const card = b => `
     <article class="branch" style="--c:${b.color}">
       <div class="b-head">
-        <div class="b-icon">${icon(b.icon)}</div>
+        ${LOGO(b) ? `<div class="b-icon logo"><img src="${LOGO(b)}" alt=""></div>` : `<div class="b-icon">${icon(b.icon)}</div>`}
         <div class="b-name">${esc(b.name)}</div>
       </div>
       <div class="b-main">
