@@ -150,8 +150,8 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
       </div>
       ${(b.next && b.next.length) ? `<div class="b-next"><b>בחודש הבא</b><ul>${b.next.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
     </article>`;
-  // alternate the branches between the two columns (right, left, right, ...), keeping their order
-  h += `<div class="grid">${[0, 1].map(c => `<div class="col">${D.branches.filter((_, i) => i % 2 === c).map(card).join('')}</div>`).join('')}</div>`;
+  // two columns; the script below splits the branches (in order) between them so both are about as tall
+  h += `<div class="grid"><div class="col">${D.branches.map(card).join('')}</div><div class="col"></div></div>`;
 
   if (D.upcoming && D.upcoming.length)
     h += `<div class="events"><div class="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>במבט קדימה</div>${D.upcoming.map(e => `<div class="ev"><span class="d">${esc(e.date)}</span><span>${esc(e.text)}</span></div>`).join('')}</div>`;
@@ -169,10 +169,17 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
   // card heights follow content: measure each card's natural height, then share its column's
   // height in that proportion, so short cards shrink and long cards get room
   const cards = [...root.querySelectorAll('.grid .branch')];
+  const cols = [...root.querySelectorAll('.grid .col')];
   const heights = () => {
+    if (!cards.length) return;
     cards.forEach(el => { el.style.flex = 'none'; });
     const hs = cards.map(el => Math.max(1, el.getBoundingClientRect().height));
-    cards.forEach((el, i) => { el.style.flex = `${hs[i].toFixed(2)} 1 0`; });
+    // two ways to split the branches between the columns: alternate (right, left, ...) or each
+    // to the column that is shorter so far; keep the one whose taller column is shorter
+    const plan = pick => { const sum = [0, 0], at = hs.map((h, i) => { const c = pick(i, sum); sum[c] += h; return c; }); return { at, max: Math.max(...sum) }; };
+    const alt = plan(i => i % 2), greedy = plan((i, sum) => sum[1] < sum[0] ? 1 : 0);
+    const best = greedy.max < alt.max - 1 ? greedy : alt;
+    cards.forEach((el, i) => { cols[best.at[i]].appendChild(el); el.style.flex = `${hs[i].toFixed(2)} 1 0`; });
   };
 
   // auto-fit: if any branch card overflows, shrink the text until everything fits on one page
@@ -184,7 +191,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
       || [...root.querySelectorAll('.b-main, .b-next')].some(box => { const last = box.lastElementChild; if (!last) return false;
         const b = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingBottom) || 0;
         return last.getBoundingClientRect().bottom > b.bottom - pad + 0.5; });
-    while (over() && size > 7) { size -= 0.2; root.style.fontSize = size + 'pt'; }
+    while (over() && size > 6) { size -= 0.2; root.style.fontSize = size + 'pt'; }
     window.__fitted = size;
   };
   const refit = () => { root.style.fontSize = ''; fit(); };

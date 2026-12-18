@@ -192,7 +192,11 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   // auto-fit: shrink the text until every cell fits on the one page
   const fit = () => {
     let size = 9.5;
-    const over = () => { rows(); return [...root.querySelectorAll('.body, .cell, .next, .br, .eff')].some(el => el.scrollHeight > el.clientHeight + 1); };
+    const over = () => { rows(); return [...root.querySelectorAll('.body, .cell, .next, .br, .eff')].some(el => el.scrollHeight > el.clientHeight + 1)
+      // also: the last line inside a box ends below the box (Safari does not always report it in scrollHeight)
+      || [...root.querySelectorAll('.cell, .next, .eff')].some(box => { const last = box.lastElementChild; if (!last) return false;
+        const b = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingBottom) || 0;
+        return last.getBoundingClientRect().bottom > b.bottom - pad + 0.5; }); };
     while (over() && size > 6) { size -= 0.2; root.style.fontSize = size + 'pt'; }
     window.__fitted = size;
   };
