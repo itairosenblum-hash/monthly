@@ -868,8 +868,7 @@ function buildDoc(mode) {
     .replace(/url\(fonts\/heebo-hebrew\.woff2\)/g, `url(${ASSETS.fonts.hebrew})`)
     .replace(/url\(fonts\/heebo-latin\.woff2\)/g, `url(${ASSETS.fonts.latin})`)
     .replace('<script src="content.js"><'+'/script>', () => `<script>window.DATA = ${json};<\/script>`)
-    .replace('<script src="masthead.js"><'+'/script>', '')
-    .replace(/images\/logo-[\w-]+\.png/g, k => (ASSETS.logos || {})[k] || k);
+    .replace('<script src="masthead.js"><'+'/script>', '');
 }
 function renderPreview() {
   clearTimeout(renderTimer);

@@ -51,8 +51,6 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 .br { background: var(--c); color: #fff; border-radius: 2.5mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; text-align: center; font-weight: 800; font-size: 1.02em; line-height: 1.1; padding: 1.5mm; min-height: 0; }
 .br .bi { width: 7mm; height: 7mm; border-radius: 50%; background: rgba(255,255,255,.2); display: grid; place-items: center; }
 .br .bi svg { width: 4.2mm; height: 4.2mm; }
-.br .bi.logo { width: 12mm; height: 12mm; background: #fff; padding: .4mm; box-shadow: 0 0 0 1px rgba(255,255,255,.5); }
-.br .bi.logo img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 50%; }
 .cell { border: 1px solid var(--line); border-radius: 2.5mm; padding: 1.6mm 1.9mm; display: flex; flex-direction: column; gap: .8mm; background: #fff; position: relative; min-height: 0; min-width: 0; overflow: hidden; }
 .cell .sym { background: var(--c); }
 .cell.dept { border: 1.4px solid var(--gold); background: var(--goldbg); overflow: visible; }
@@ -129,9 +127,6 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   };
   const NAMES = D.symbolNames || {};
   const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[k] || I.star}</svg>`;
-
-  // branch logos (images/): shown instead of the branch symbol when the branch has one
-  const LOGO = b => b.logo || (/לוגיסטיקה/.test(b.name) ? 'images/logo-logistics.png' : /הספקה/.test(b.name) ? 'images/logo-supply.png' : '');
   const sym = k => `<span class="sym">${svg(k)}</span>`;
   const used = new Set();
   // "title: text" shows the title in bold
@@ -162,7 +157,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   const anyDept = B.some(b => (b.pmeta || []).some((m, i) => m && m.dept && (b.points || [])[i]));
   h += `<div class="sec">עיקרי הדברים לפי ענף <small>כל משבצת היא נושא, עם הסמל שלו</small></div>
   <div class="matrix" style="grid-template-columns: 23mm repeat(${cols}, 1fr) 29mm; grid-template-rows: repeat(${B.length}, minmax(0, 1fr))">
-  ${B.map(b => `<div class="br" style="--c:${b.color}">${LOGO(b) ? `<span class="bi logo"><img src="${LOGO(b)}" alt=""></span>` : `<span class="bi">${svg(b.icon)}</span>`}${esc(b.name)}</div>` +
+  ${B.map(b => `<div class="br" style="--c:${b.color}"><span class="bi">${svg(b.icon)}</span>${esc(b.name)}</div>` +
     Array.from({ length: cols }, (_, i) => {
       const p = (b.points || [])[i]; if (!p) return '<div class="cell empty"></div>';
       const meta = (b.pmeta || [])[i] || {};
