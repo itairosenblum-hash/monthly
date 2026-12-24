@@ -337,7 +337,13 @@ fieldset.locked:disabled { opacity: .6; }
   <h3>בקשת מילוי ב-WhatsApp</h3>
   <p style="margin:0 0 12px">בוחרים חודש, ונפתחת הודעה מוכנה עם קישור שפותח את הדוח של אותו חודש.</p>
   <label class="f"><span>חודש</span><select class="in" id="askMonth"></select></label>
-  <label class="f"><span>להגיש עד (לא חובה)</span><input type="date" id="askDue" style="font:inherit;padding:8px 10px;border:1px solid #cfd4dc;border-radius:8px"></label>
+  <label class="f"><span>להגיש עד (לא חובה)</span>
+    <span style="display:flex;gap:6px;position:relative">
+      <!-- a plain text field: the browser's date field mixes up its parts when typing on a right-to-left page -->
+      <input type="text" id="askDue" inputmode="numeric" autocomplete="off" dir="ltr" maxlength="10" placeholder="יום/חודש/שנה" style="flex:1;min-width:0;text-align:right;font:inherit;padding:8px 10px;border:1px solid #cfd4dc;border-radius:8px">
+      <button type="button" class="btn small" id="askDuePick" title="בחירה מלוח שנה" aria-label="בחירה מלוח שנה">📅</button>
+      <input type="date" id="askDuePicker" tabindex="-1" aria-hidden="true" style="position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none">
+    </span><small id="askDueErr" style="display:none;color:#E5484D;margin-top:4px">התאריך לא תקין. כותבים יום/חודש/שנה, לדוגמה 31/12/2026</small></label>
   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="askSend">💬 פתיחה ב-WhatsApp</button><button class="btn small" onclick="askDlg.close()">ביטול</button></div>
 </dialog>
 <dialog id="usersDlg" style="max-width:min(760px,94vw);width:760px">
@@ -1248,8 +1254,29 @@ $('#askBtn').onclick = () => {
   $('#askMonth').innerHTML = opts.map(m => `<option ${m === D.month ? 'selected' : ''}>${esc(m)}</option>`).join('');
   askDlg.showModal();
 };
+// due date: typed as day/month/year (the slashes are added while typing), or picked from the calendar
+const pad2 = n => String(n).padStart(2, '0');
+$('#askDue').oninput = e => {
+  const el = e.target; if (e.inputType && e.inputType.startsWith('delete')) return;
+  const d = el.value.replace(/\D/g, '').slice(0, 8);
+  el.value = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+  el.style.borderColor = ''; $('#askDueErr').style.display = 'none';
+};
+$('#askDuePick').onclick = () => { const pk = $('#askDuePicker'); try { pk.showPicker(); } catch (e) { pk.focus(); pk.click(); } };
+$('#askDuePicker').onchange = e => { const v = e.target.value; if (v) { const [y, mo, d] = v.split('-'); $('#askDue').value = `${d}/${mo}/${y}`; $('#askDue').style.borderColor = ''; $('#askDueErr').style.display = 'none'; } };
+// "31/12/2026", "31/12/26" or "31/12" -> "31/12/2026" style text; '' when empty; null when it is not a real date
+const dueText = v => {
+  v = String(v || '').trim(); if (!v) return '';
+  const m = /^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2}|\d{4}))?$/.exec(v); if (!m) return null;
+  const d = +m[1], mo = +m[2], y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : null;
+  const t = new Date(y || 2024, mo - 1, d); // 2024 is a leap year, so 29/02 without a year is allowed
+  if (mo < 1 || mo > 12 || t.getMonth() !== mo - 1 || t.getDate() !== d) return null;
+  return `${pad2(d)}/${pad2(mo)}` + (y ? `/${y}` : '');
+};
 $('#askSend').onclick = () => {
-  const m = $('#askMonth').value, dv = $('#askDue').value, due = dv ? dv.split('-').reverse().join('/') : '';
+  const m = $('#askMonth').value, due = dueText($('#askDue').value);
+  if (due === null) { $('#askDue').style.borderColor = '#E5484D'; $('#askDueErr').style.display = 'block'; $('#askDue').focus(); return; }
+  $('#askDueErr').style.display = 'none'; $('#askDue').style.borderColor = '';
   const text = [
     'היי 👋 מתחילים את הדוח החודשי של מחלקת תאו"ל ל*' + m + '*.',
     'נא למלא את החלק של הענף שלכם' + (due ? ' עד *' + due + '*' : '') + ':',
