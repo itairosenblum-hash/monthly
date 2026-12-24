@@ -536,9 +536,15 @@ function reportsCard() {
 }
 function openReport(m) { save(); D = clone(reports[m]); renderForm(); save(); renderPreview(); toast('נפתח הדוח של ' + m); }
 function switchMonth(m) {
+  showOldImgs = false;
   const from = D.month; D.month = from; save();
   if (reports[m]) { D = clone(reports[m]); toast('נפתח הדוח השמור של ' + m); }
-  else { D = clone(D); D.month = m; D.status = 'draft'; delete D.closedAt; delete D.review; toast('נפתח דוח חדש ל-' + m + ', על בסיס הדוח של ' + from); }
+  else { D = clone(D); D.month = m; D.status = 'draft'; delete D.closedAt; delete D.review;
+    // photos belong to their month: keep only built-in header photos (or the default ones)
+    D.heroImages = (D.heroImages || []).filter(k => !metaOf(k).month);
+    for (const k of ASSETS.sample.heroImages) if (D.heroImages.length < 2 && !D.heroImages.includes(k)) D.heroImages.push(k);
+    D.hiddenImgs = [];
+    toast('נפתח דוח חדש ל-' + m + ', על בסיס הדוח של ' + from); }
   renderForm(); save(); renderPreview();
 }
 function closeReport() { D.status = 'closed'; D.closedAt = Date.now(); renderForm(); save(); toast('✓ הדוח של ' + D.month + ' סומן כסגור והופץ'); }
@@ -596,6 +602,10 @@ let userMeta = {}; // this device only: key -> { caption, month }
 const LS_IMGMETA = 'taol-monthly-imgmeta';
 try { userMeta = JSON.parse(localStorage.getItem(LS_IMGMETA)) || {}; } catch (e) {}
 const metaOf = k => cloudImgs[k] || userMeta[k] || {};
+// the photo list shows this month's photos, the built-in ones and the header photos in use;
+// photos of other months stay in their own reports, and are listed only on request
+let showOldImgs = false;
+const isOwnImg = k => !metaOf(k).month || metaOf(k).month === D.month || (D.heroImages || []).includes(k);
 const placeOf = k => (D.heroImages || []).includes(k) ? 'top' : (metaOf(k).month === D.month && !(D.hiddenImgs || []).includes(k)) ? 'end' : 'off';
 function setPlace(k, p) {
   D.heroImages = (D.heroImages || []).filter(x => x !== k);
@@ -729,12 +739,12 @@ function renderForm() {
   h += closed ? `<div class="lock-banner">🔒 הדוח של ${esc(D.month)} סגור והופץ, ולכן אי אפשר לערוך אותו. כדי לשנות משהו לוחצים "פתיחה מחדש לעריכה" למעלה.</div>` : '';
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
   h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד: עד 3). ${canAll() ? 'לכל תמונה בוחרים: למעלה בכותרת (עד 2, בלי כיתוב), בסוף הדוח, או לא להציג' : 'רמ"ח בוחר איפה כל תמונה מופיעה'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
-    <div class="imgs">${Object.keys(imgs).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''} ${placeOf(k) === 'off' ? 'off' : ''}">
+    <div class="imgs">${Object.keys(imgs).filter(k => showOldImgs || isOwnImg(k)).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''} ${placeOf(k) === 'off' ? 'off' : ''}">
       ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${canRemoveImg(k) ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button><button class="rm ed" title="עריכת הכיתוב" data-edimg="${esc(k)}">✏️</button>` : ''}
       <img src="${imgs[k]}"><div class="cap">${esc(metaOf(k).caption || k.replace(/^images\//, ''))}${metaOf(k).month && metaOf(k).month !== D.month ? ` · ${esc(metaOf(k).month)}` : ''}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div>
       <div class="place">${PLACES.filter(([p]) => p !== 'end' || metaOf(k).month === D.month).map(([p, l]) => `<button type="button" class="${placeOf(k) === p ? 'on' : ''}" data-place="${p}" data-k="${esc(k)}" ${canAll() ? '' : 'disabled'}>${l}</button>`).join('')}</div></div>`; }).join('')}
       <label class="img upload">+ העלאת תמונה<br>JPG / PNG<input type="file" id="upload" accept="image/*" multiple hidden></label>
-    </div></section>`;
+    </div>${(n => n ? `<button type="button" class="btn small" data-oldimgs="1" style="margin-top:8px">${showOldImgs ? 'הסתרת תמונות מחודשים אחרים' : `הצגת תמונות מחודשים אחרים (${n})`}</button>` : '')(Object.keys(imgs).filter(k => !isOwnImg(k)).length)}</section>`;
   h += `<section class="card" data-scope="all"><h2>דבר ראש המחלקה <span class="hint">אופציונלי – טקסט ריק מסתיר את החלק</span></h2>
     ${field('טקסט', 'intro.text', { area: true, rows: 4, ph: 'כמה משפטים לפתיחה' })}</section>`;
   D.branches.forEach((b, bi) => {
@@ -802,6 +812,7 @@ $('#form').addEventListener('click', e => {
   if (e.target.closest('[data-openusers]')) return openUsers();
   const rv = e.target.closest('[data-rv]'); if (rv) return reviewAction(rv);
   const r = e.target.closest('[data-open],[data-rmrep],[data-close],[data-reopen],[data-share]'); if (r) return reportAction(r);
+  if (e.target.closest('[data-oldimgs]')) { showOldImgs = !showOldImgs; renderForm(); return; }
   const ed = e.target.closest('[data-edimg]');
   if (ed) { e.stopPropagation(); editCaption(ed.dataset.edimg); return; }
   const pl = e.target.closest('[data-place]');
