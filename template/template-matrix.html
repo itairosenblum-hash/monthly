@@ -186,7 +186,10 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
     if (!M) return;
     M.style.flex = 'none'; M.style.gridTemplateRows = `repeat(${B.length}, auto)`;
     const hs = [...M.querySelectorAll('.br')].map(el => Math.max(1, el.getBoundingClientRect().height));
-    M.style.flex = ''; M.style.gridTemplateRows = hs.map(x => `minmax(0, ${x.toFixed(2)}fr)`).join(' ');
+    M.style.flex = '';
+    // each row gets its own height plus an equal share of the spare space (none when it is tight)
+    const gap = parseFloat(getComputedStyle(M).rowGap) || 0, spare = Math.max(0, M.clientHeight - gap * (hs.length - 1) - hs.reduce((a, x) => a + x, 0)) / hs.length;
+    M.style.gridTemplateRows = hs.map(x => `minmax(0, ${(x + spare).toFixed(2)}fr)`).join(' ');
   };
 
   // auto-fit: shrink the text until every cell fits on the one page

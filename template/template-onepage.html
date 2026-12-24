@@ -176,10 +176,17 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
     const hs = cards.map(el => Math.max(1, el.getBoundingClientRect().height));
     // two ways to split the branches between the columns: alternate (right, left, ...) or each
     // to the column that is shorter so far; keep the one whose taller column is shorter
-    const plan = pick => { const sum = [0, 0], at = hs.map((h, i) => { const c = pick(i, sum); sum[c] += h; return c; }); return { at, max: Math.max(...sum) }; };
+    const grid = root.querySelector('.grid'), avail = grid.clientHeight, gap = parseFloat(getComputedStyle(cols[0]).rowGap) || 0;
+    const plan = pick => { const sum = [0, 0], n = [0, 0], at = hs.map((h, i) => { const c = pick(i, sum); sum[c] += h; n[c]++; return c; });
+      return { at, sum, n, max: Math.max(...sum.map((x, c) => x + gap * Math.max(0, n[c] - 1))) }; };
     const alt = plan(i => i % 2), greedy = plan((i, sum) => sum[1] < sum[0] ? 1 : 0);
-    const best = greedy.max < alt.max - 1 ? greedy : alt;
-    cards.forEach((el, i) => { cols[best.at[i]].appendChild(el); el.style.flex = `${hs[i].toFixed(2)} 1 0`; });
+    // alternating keeps the order and the same number of cards in each column: use it whenever it fits
+    const best = alt.max <= avail || alt.max <= greedy.max + 1 ? alt : greedy;
+    // each card gets its own height plus an equal share of the column's spare space
+    // (sharing the spare space in proportion to the content made a long card balloon when the others were short)
+    const used = c => best.sum[c] + gap * Math.max(0, best.n[c] - 1);
+    const spare = [0, 1].map(c => Math.max(0, avail - used(c)) / Math.max(1, best.n[c]));
+    cards.forEach((el, i) => { const c = best.at[i]; cols[c].appendChild(el); el.style.flex = `${(hs[i] + spare[c]).toFixed(2)} 1 0`; });
   };
 
   // auto-fit: if any branch card overflows, shrink the text until everything fits on one page
