@@ -1680,10 +1680,16 @@ async function cloudInit() {
   document.addEventListener('visibilitychange', () => { if (cloud.on && document.visibilityState === 'visible') cloudSync().catch(() => {}); });
 }
 
-// a link with ?month=... opens that month's report
+// the month to open: the newest report that is still being edited (not yet marked as distributed)
+function editingMonth() {
+  const open = Object.keys(reports).filter(m => reports[m] && reports[m].status !== 'closed' && HEB_MONTHS.includes(m.split(' ')[0]));
+  return open.sort((a, b) => monthIndex(a) - monthIndex(b)).pop() || null;
+}
+// a link with ?month=... opens that month's report; otherwise the report that is still being edited
 function applyUrlMonth() {
   const m = new URLSearchParams(location.search).get('month');
-  if (m && HEB_MONTHS.includes(m.split(' ')[0]) && m !== D.month) switchMonth(m);
+  if (m && HEB_MONTHS.includes(m.split(' ')[0])) { if (m !== D.month) switchMonth(m); }
+  else { const e = editingMonth(); if (e && e !== D.month) switchMonth(e); }
   if (m) history.replaceState(null, '', location.pathname);
 }
 if (FIREBASE) cloudInit(); else { start(); applyUrlMonth(); }
