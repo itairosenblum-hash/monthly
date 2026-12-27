@@ -190,14 +190,23 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
     if (!cards.length) return;
     cards.forEach(el => { el.style.flex = 'none'; });
     const hs = cards.map(el => Math.max(1, el.getBoundingClientRect().height));
-    // two ways to split the branches between the columns: alternate (right, left, ...) or each
-    // to the column that is shorter so far; keep the one whose taller column is shorter
+    // try every way to split the branches between the two columns (each column keeps the branches' order).
+    // Of the splits that fit, take the one closest to the usual order (right, left, right, ...);
+    // if none fits, the one whose taller column is shortest, so the text can stay as large as possible.
     const grid = root.querySelector('.grid'), avail = grid.clientHeight, gap = parseFloat(getComputedStyle(cols[0]).rowGap) || 0;
-    const plan = pick => { const sum = [0, 0], n = [0, 0], at = hs.map((h, i) => { const c = pick(i, sum); sum[c] += h; n[c]++; return c; });
-      return { at, sum, n, max: Math.max(...sum.map((x, c) => x + gap * Math.max(0, n[c] - 1))) }; };
-    const alt = plan(i => i % 2), greedy = plan((i, sum) => sum[1] < sum[0] ? 1 : 0);
-    // alternating keeps the order and the same number of cards in each column: use it whenever it fits
-    const best = alt.max <= avail || alt.max <= greedy.max + 1 ? alt : greedy;
+    const plan = at => { const sum = [0, 0], n = [0, 0]; at.forEach((c, i) => { sum[c] += hs[i]; n[c]++; });
+      return { at, sum, n, max: Math.max(...sum.map((x, c) => x + gap * Math.max(0, n[c] - 1))), moved: at.filter((c, i) => c !== i % 2).length }; };
+    let best = null;
+    const N = hs.length, tries = N <= 12 ? 1 << N : 0;
+    for (let mask = 0; mask < tries; mask++) {
+      const pl = plan(hs.map((_, i) => (mask >> i) & 1)), fits = pl.max <= avail + 0.5;
+      if (!best) { best = Object.assign(pl, { fits }); continue; }
+      const better = fits !== best.fits ? fits
+        : fits ? (pl.moved < best.moved || (pl.moved === best.moved && pl.max < best.max))
+        : (pl.max < best.max - 0.5 || (Math.abs(pl.max - best.max) <= 0.5 && pl.moved < best.moved));
+      if (better) best = Object.assign(pl, { fits });
+    }
+    if (!best) best = plan(hs.map((_, i) => i % 2));
     // each card gets its own height plus an equal share of the column's spare space
     // (sharing the spare space in proportion to the content made a long card balloon when the others were short)
     const used = c => best.sum[c] + gap * Math.max(0, best.n[c] - 1);
