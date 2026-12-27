@@ -1400,6 +1400,33 @@ function cloudPush(m) {
   clearTimeout(cloud.timers[m]);
   cloud.timers[m] = setTimeout(() => pushNow(m), 1200);
 }
+// email to the admin when someone else fills in branches: one email per round of filling in
+// (10 minutes after the last change, or when the page is closed). Only who, which branches and
+// which month are sent, never the report's text.
+const LS_FILL = 'taol-monthly-fillnote', FILL_WAIT = 10 * 60 * 1000;
+let fillTimer = null;
+const fillPending = () => { try { return JSON.parse(store.get(LS_FILL)) || {}; } catch (e) { return {}; } };
+function queueFillNote(m, keys) {
+  if (!NOTIFY_URL || perm.admin || realPerm || !cloud.user) return;
+  const rep = reports[m] || {}, bs = keys.filter(k => /^b\d+$/.test(k)).map(k => +k.slice(1)).filter(i => filled((rep.branches || [])[i] || {})); if (!bs.length) return;
+  const all = fillPending(); all[m] = [...new Set([...(all[m] || []), ...bs])].sort((a, b) => a - b);
+  store.set(LS_FILL, JSON.stringify(all));
+  clearTimeout(fillTimer); fillTimer = setTimeout(() => flushFillNote(false), FILL_WAIT);
+}
+function flushFillNote(leaving) {
+  clearTimeout(fillTimer);
+  const all = fillPending(); if (!NOTIFY_URL || !cloud.user || !Object.keys(all).length) return;
+  for (const m in all) {
+    const body = JSON.stringify({ type: 'filled', name: cloud.myName || cloud.user.email, email: cloud.user.email, month: m,
+      branches: all[m].map(i => branchNames()[i]).filter(Boolean), site: SITE + '?month=' + encodeURIComponent(m) });
+    if (leaving && navigator.sendBeacon) navigator.sendBeacon(NOTIFY_URL, new Blob([body], { type: 'text/plain' }));
+    else fetch(NOTIFY_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body }).catch(() => {});
+  }
+  store.set(LS_FILL, '{}');
+}
+addEventListener('pagehide', () => flushFillNote(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushFillNote(true); });
+
 async function pushNow(m) {
   const r = reports[m]; if (!r || !r._dirty) return;
   const exists = cloud.remote.has(m);
@@ -1415,6 +1442,7 @@ async function pushNow(m) {
     await setDoc(doc(cloud.db, 'reports', m), data, { merge: true });
     cloud.remote.add(m); keys.forEach(k => delete r._dirty[k]); persistReports();
     $('#status').textContent = '✓ נשמר בענן';
+    queueFillNote(m, keys.filter(canPart));
   } catch (e) {
     console.warn(e);
     $('#status').textContent = '⚠ נשמר רק במכשיר';
@@ -1686,6 +1714,8 @@ async function cloudInit() {
     document.body.classList.remove('gated');
     $('#logoutBtn').style.display = ''; $('#logoutBtn').title = 'מחובר בתור ' + user.email; refreshGroups();
     $('#status').textContent = '✓ מחובר: ' + (p.name || user.email);
+    cloud.myName = p.name || user.email;
+    flushFillNote(false); // a round left over from last time (the page was closed before it was sent)
     applyUrlMonth();
     const pend = perm.admin ? cloud.users.filter(u => u.status === 'pending').length : 0;
     if (pend) toast('🔔 יש ' + pend + ' בקשות הרשאה שממתינות לאישורך (למעלה בטופס)', false, 8000);
