@@ -88,6 +88,14 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
 .gallery { flex: none; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3mm; }
 .gallery figure { margin: 0; position: relative; height: 30mm; border-radius: 3mm; overflow: hidden; background: #DDE2E8; }
 .gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* department-wide efforts (same data as the matrix): a compact gold band above the branches */
+.efforts { flex: none; display: flex; gap: 3mm; align-items: stretch; border: 1.4px solid var(--gold); background: #FBF7EC; border-radius: 3mm; padding: 1.6mm 3mm; }
+.efforts .eh { flex: none; display: flex; align-items: center; font-weight: 800; color: var(--navy); line-height: 1.15; max-width: 22mm; padding-left: 3mm; border-left: 1px solid #E8D9B0; }
+.efforts .el { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 1.6mm 4mm; font-size: .88em; line-height: 1.3; }
+.efforts .eff { min-width: 0; }
+.efforts .eff b { color: var(--navy); }
+.efforts .who { display: inline; }
+.efforts .who span { display: inline-block; font-size: .85em; line-height: 1.35; padding: 0 1.4mm; border-radius: 6px; color: #fff; background: var(--c); margin-right: .8mm; vertical-align: .05em; }
 /* four photos: one row of narrower, slightly lower photos */
 .gallery.g4 figure { height: 26mm; }
 .gallery.g4 figcaption { font-size: 7.5pt; padding: 4mm 2mm 1.2mm; }
@@ -154,6 +162,11 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
       ${(b.next && b.next.length) ? `<div class="b-next"><b>בחודש הבא</b><ul>${b.next.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
     </article>`;
   // two columns; the script below splits the branches (in order) between them so both are about as tall
+  const E = (D.efforts || []).filter(e => e.title || e.text);
+  if (E.length) h += `<section class="efforts"><div class="eh">מאמצים מחלקתיים</div><div class="el" style="--n:${Math.min(E.length, 3)}">${E.map(e => `<div class="eff">
+      ${e.title ? `<b>${esc(e.title)}</b>` : ''}${e.title && e.text ? ' – ' : ''}${esc(e.text)}
+      ${(e.who || []).filter(i => D.branches[i]).length ? `<span class="who">${e.who.filter(i => D.branches[i]).map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join('')}</span>` : ''}</div>`).join('')}</div></section>`;
+
   h += `<div class="grid"><div class="col">${D.branches.map(card).join('')}</div><div class="col"></div></div>`;
 
   if (D.upcoming && D.upcoming.length)
@@ -201,10 +214,19 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
       || [...root.querySelectorAll('.b-main, .b-next')].some(box => { const last = box.lastElementChild; if (!last) return false;
         const b = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingBottom) || 0;
         return last.getBoundingClientRect().bottom > b.bottom - pad + 0.5; });
-    while (over() && size > 6) { size -= 0.2; root.style.fontSize = size + 'pt'; }
+    // text first down to 7pt; then the photos at the end get lower (down to 18mm) before the text goes below 7pt
+    const figs = [...root.querySelectorAll('.gallery figure')], MM = 96 / 25.4;
+    let ph = figs.length ? figs[0].getBoundingClientRect().height / MM : 0;
+    while (over()) {
+      if (size > 7.05) size -= 0.2;
+      else if (ph > 18.5) { ph -= 1; figs.forEach(f => f.style.height = ph + 'mm'); continue; }
+      else if (size > 6) size -= 0.2;
+      else break;
+      root.style.fontSize = size + 'pt';
+    }
     window.__fitted = size;
   };
-  const refit = () => { root.style.fontSize = ''; fit(); };
+  const refit = () => { root.style.fontSize = ''; root.querySelectorAll('.gallery figure').forEach(f => f.style.height = ''); fit(); };
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { refit(); setTimeout(refit, 400); });
 })();
 </script>

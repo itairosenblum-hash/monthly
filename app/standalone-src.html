@@ -764,7 +764,7 @@ function renderForm() {
     </section>`;
   });
   D.efforts = D.efforts || [];
-  h += `<section class="card" data-scope="all"><h2>מאמצים מחלקתיים <span class="hint">נושאים שכמה ענפים עובדים עליהם יחד. מופיעים בראש גרסת המטריצה</span></h2>
+  h += `<section class="card" data-scope="all"><h2>מאמצים מחלקתיים <span class="hint">נושאים שכמה ענפים עובדים עליהם יחד. מופיעים בראש גרסת המטריצה ובגרסת העמוד האחד</span></h2>
     <div class="list">${D.efforts.map((e, i) => `<div class="item eff-item"><span class="num">${i + 1}</span><div class="pt-main">
       <input type="text" data-p="efforts.${i}.title" value="${esc(e.title)}" placeholder="שם המאמץ">
       <textarea data-p="efforts.${i}.text" rows="1" placeholder="משפט אחד: מה נעשה החודש">${esc(e.text)}</textarea>
