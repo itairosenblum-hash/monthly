@@ -88,6 +88,9 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
 .gallery { flex: none; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3mm; }
 .gallery figure { margin: 0; position: relative; height: 30mm; border-radius: 3mm; overflow: hidden; background: #DDE2E8; }
 .gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* four photos: one row of narrower, slightly lower photos */
+.gallery.g4 figure { height: 26mm; }
+.gallery.g4 figcaption { font-size: 7.5pt; padding: 4mm 2mm 1.2mm; }
 .gallery figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 5mm 2.5mm 1.5mm; background: linear-gradient(transparent, rgba(10,20,35,.82)); color: #fff; font-weight: 700; font-size: 8.5pt; line-height: 1.3; }
 
 /* head of department's words: a quote card */
@@ -157,8 +160,8 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
     h += `<div class="events"><div class="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>במבט קדימה</div>${D.upcoming.map(e => `<div class="ev"><span class="d">${esc(e.date)}</span><span>${esc(e.text)}</span></div>`).join('')}</div>`;
 
   // photos uploaded for this month: one row of up to 3 at the bottom of the page
-  const G = (D.gallery || []).slice(0, 3);
-  if (G.length) h += `<div class="gallery" style="--n:${G.length}">${G.map(g => `<figure><img src="${g.src}" alt="">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+  const G = (D.gallery || []).slice(0, 4);
+  if (G.length) h += `<div class="gallery ${G.length > 3 ? 'g4' : ''}" style="--n:${G.length}">${G.map(g => `<figure><img src="${g.src}" alt="">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
 
   h += `</main><div class="foot"><span>${esc(D.footer)}</span><span><b>${esc(D.department)}</b> · ${esc(D.month)}</span></div>`;
 
