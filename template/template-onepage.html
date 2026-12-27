@@ -96,6 +96,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
 .efforts .eff b { color: var(--navy); }
 .efforts .who { display: inline; }
 .efforts .who span { display: inline-block; font-size: .85em; line-height: 1.35; padding: 0 1.4mm; border-radius: 6px; color: #fff; background: var(--c); margin-right: .8mm; vertical-align: .05em; }
+.efforts .who span.all { background: var(--navy); color: #F2D27A; font-weight: 700; }
 /* four photos: one row of narrower, slightly lower photos */
 .gallery.g4 figure { height: 26mm; }
 .gallery.g4 figcaption { font-size: 7.5pt; padding: 4mm 2mm 1.2mm; }
@@ -162,10 +163,14 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
       ${(b.next && b.next.length) ? `<div class="b-next"><b>בחודש הבא</b><ul>${b.next.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
     </article>`;
   // two columns; the script below splits the branches (in order) between them so both are about as tall
+  const whoTags = e => { const w = (e.who || []).filter(i => D.branches[i]);
+      // every branch in it: one "department-wide" tag, in navy and gold (a color no branch uses)
+      if (D.branches.length > 1 && D.branches.every((_, i) => w.includes(i))) return '<span class="all">מאמץ מחלקתי</span>';
+      return w.map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join(''); };
   const E = (D.efforts || []).filter(e => e.title || e.text);
   if (E.length) h += `<section class="efforts"><div class="eh">מאמצים מחלקתיים</div><div class="el" style="--n:${Math.min(E.length, 3)}">${E.map(e => `<div class="eff">
       ${e.title ? `<b>${esc(e.title)}</b>` : ''}${e.title && e.text ? ' – ' : ''}${esc(e.text)}
-      ${(e.who || []).filter(i => D.branches[i]).length ? `<span class="who">${e.who.filter(i => D.branches[i]).map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join('')}</span>` : ''}</div>`).join('')}</div></section>`;
+      ${whoTags(e) ? `<span class="who">${whoTags(e)}</span>` : ''}</div>`).join('')}</div></section>`;
 
   h += `<div class="grid"><div class="col">${D.branches.map(card).join('')}</div><div class="col"></div></div>`;
 

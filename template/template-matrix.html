@@ -45,6 +45,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 .eff p { margin: 0; }
 .eff .who { display: flex; gap: 1mm; margin-top: 1mm; flex-wrap: wrap; }
 .eff .who span { font-size: .78em; padding: 0 1.6mm; border-radius: 6px; color: #fff; background: var(--c); }
+.eff .who span.all { background: var(--navy); color: #F2D27A; font-weight: 700; }
 
 /* the matrix: one row per branch, one cell per topic, last column: next month */
 .matrix { display: grid; gap: 1.6mm; flex: 1; min-height: 0; }
@@ -145,11 +146,15 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   if (D.intro && D.intro.text)
     h += `<section class="intro"><div class="q">”</div><div class="ib"><div class="it">${esc(D.intro.title)}</div><div class="tx">${esc(D.intro.text)}</div>${(D.intro.signer||D.intro.role) ? `<div class="sg">– <b>${esc(D.intro.signer)}</b>${D.intro.signer&&D.intro.role?', ':''}${esc(D.intro.role)}</div>` : ''}</div></section>`;
 
+  const whoTags = e => { const w = (e.who || []).filter(i => D.branches[i]);
+      // every branch in it: one "department-wide" tag, in navy and gold (a color no branch uses)
+      if (D.branches.length > 1 && D.branches.every((_, i) => w.includes(i))) return '<span class="all">מאמץ מחלקתי</span>';
+      return w.map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join(''); };
   const E = (D.efforts || []).filter(e => e.title || e.text);
   if (E.length) {
     h += `<div class="sec">מאמצים מחלקתיים <small>נושאים שכמה ענפים עובדים עליהם יחד</small></div>
     <div class="efforts" style="--n:${Math.min(E.length, 3)}">${E.map(e => { used.add(e.sym || 'star'); return `<div class="eff">${sym(e.sym || 'star')}<div><h4>${esc(e.title)}</h4>${e.text ? `<p>${esc(e.text)}</p>` : ''}
-      ${(e.who || []).length ? `<div class="who">${e.who.filter(i => D.branches[i]).map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join('')}</div>` : ''}</div></div>`; }).join('')}</div>`;
+      ${whoTags(e) ? `<div class="who">${whoTags(e)}</div>` : ''}</div></div>`; }).join('')}</div>`;
   }
 
   const B = D.branches;
