@@ -148,7 +148,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 
   const whoTags = e => { const w = (e.who || []).filter(i => D.branches[i]);
       // every branch in it: one "department-wide" tag, in navy and gold (a color no branch uses)
-      if (D.branches.length > 1 && D.branches.every((_, i) => w.includes(i))) return '<span class="all">מאמץ מחלקתי</span>';
+      if (D.branches.length > 1 && D.branches.every((_, i) => w.includes(i))) return '<span class="all">מאמץ כלל מחלקתי</span>';
       return w.map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join(''); };
   const E = (D.efforts || []).filter(e => e.title || e.text);
   if (E.length) {
