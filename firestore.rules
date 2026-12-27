@@ -4,7 +4,8 @@ rules_version = '2';
 // ADMIN: replace the address below with the admin's Gmail (kept out of the public repo).
 //   admin      - sees and edits everything, approves requests (users collection)
 //   ramach     - approved, edits the whole report
-//   raan       - approved, sees everything, edits only branch b<branch>
+//   raan       - approved, sees everything, edits only their branches: the report fields listed in
+//                users/{uid}.editKeys (set by the admin; older users without it: branch b<branch>)
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
@@ -14,6 +15,7 @@ service cloud.firestore {
     function fullEditor() { return isAdmin() || (approved() && me().role == 'ramach'); }
     function branchEditor() { return approved() && me().role == 'raan'; }
     function myBranch() { return 'b' + string(me().branch); }
+    function myKeys() { return me().get('editKeys', [myBranch(), myBranch() + 'At']); }
 
     match /users/{uid} {
       allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
@@ -21,7 +23,8 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.status == 'pending'
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.role in ['ramach', 'raan'];
+        && request.resource.data.role in ['ramach', 'raan']
+        && !('editKeys' in request.resource.data) && !('branches' in request.resource.data);
     }
 
     match /settings/{id} {
@@ -46,7 +49,7 @@ service cloud.firestore {
       allow update: if fullEditor()
         || (branchEditor()
             && resource.data.get('status', 'draft') != 'closed'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([myBranch(), myBranch() + 'At', 'updatedAt', 'by']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(myKeys().concat(['updatedAt', 'by'])));
     }
   }
 }

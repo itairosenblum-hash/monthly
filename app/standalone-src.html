@@ -148,6 +148,8 @@ section.mine { box-shadow: 0 0 0 2px var(--gold); }
 .users .u-name { font-weight: 700; } .users .u-mail { color: #777; font-size: 12px; direction: ltr; text-align: right; }
 .users .u-act { text-align: left; } .users .u-act .btn { margin-inline-start: 4px; }
 .users .u-table select { width: 100%; min-width: 80px; }
+.users .u-table td.u-br { white-space: normal; min-width: 170px; }
+.users .u-br label { display: inline-flex; align-items: center; gap: 3px; margin: 1px 0 1px 10px; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .users select { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid #ccc; }
 .users .pill.pend { background: #FFF3D6; color: #8A5A00; } .users .pill.rej { background: #FBE3E3; color: #9B1C1C; }
 .gate .link { background: none; border: 0; color: var(--navy); text-decoration: underline; cursor: pointer; font: inherit; }
@@ -381,16 +383,22 @@ const FB_VER = '13.4.0';
 const NOTIFY_URL = 'https://script.google.com/macros/s/AKfycbwGkPCjSdYZpAvS-jBKhH4VAQRdfX5pXYmZKFgZH9Dl3Y780BlBrDgpYVtcJEdIyCCo/exec';
 function notifyAdmin(d) {
   if (!NOTIFY_URL) return;
-  const role = d.role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + (branchNames()[d.branch] || '');
+  const role = roleLabel(d);
   // text/plain + no-cors: Apps Script accepts it without a CORS preflight
   fetch(NOTIFY_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' },
     body: JSON.stringify({ name: d.name, email: d.email, role, site: SITE }) }).catch(() => {});
 }
-const ROLES = { ramach: 'רמ"ח – עורך את כל הדוח', raan: 'רע"ן – עורך את הענף שלו' };
-let perm = { admin: false, role: null, branch: null };
+const ROLES = { ramach: 'רמ"ח – עורך את כל הדוח', raan: 'רע"ן – עורך את הענפים שלו' };
+// a רע"ן can be responsible for several branches: users/{uid}.branches (list); older users have only .branch
+const branchesOf = p => (p && Array.isArray(p.branches) && p.branches.length ? p.branches : (p && p.branch != null && p.branch !== '' ? [p.branch] : [])).map(Number);
+const branchLabel = p => branchesOf(p).map(i => branchNames()[i]).filter(Boolean).join(', ');
+const roleLabel = p => p.role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + branchLabel(p);
+// report fields a רע"ן may change (checked by the Firestore rules)
+const editKeys = bs => bs.flatMap(i => ['b' + i, 'b' + i + 'At']);
+let perm = { admin: false, role: null, branch: null, branches: [] };
 let realPerm = null; // the admin's own permissions while "view as" is on
 const canAll = () => !cloud.on || perm.admin || perm.role === 'ramach';
-const canPart = k => canAll() || k === 'b' + perm.branch;
+const canPart = k => canAll() || (perm.branches || []).some(i => k === 'b' + i);
 const branchNames = () => SETTINGS.branches.map(b => b.name);
 const canSettings = () => !cloud.on || perm.admin;
 const cloud = { users: [], remote: new Set(), on: false, db: null, fs: null, auth: null, mod: null, user: null, timers: {} };
@@ -500,14 +508,16 @@ function reportsCard() {
   const months = Object.keys(reports).filter(m => m !== D.month).sort((a, b) => monthIndex(b) - monthIndex(a));
   const sub = closed ? 'הופץ ב-' + fmtDate(D.closedAt) : n + ' מתוך ' + D.branches.length + ' ענפים מולאו' + (D.updatedAt ? ' · עודכן ' + fmtDate(D.updatedAt) : '');
   const prog = D.branches.map((b, i) => { const s2 = SETTINGS.branches[i] || b;
-    return `<span class="rp-b ${filled(b) ? 'ok' : ''} ${!canAll() && i === perm.branch ? 'me' : ''}" style="--c:${esc(s2.color)}" title="${filled(b) ? 'מולא' : 'עוד לא מולא'}"><i></i>${esc(s2.name.replace(/^ענף /, ''))}</span>`; }).join('');
+    return `<span class="rp-b ${filled(b) ? 'ok' : ''} ${!canAll() && perm.branches.includes(i) ? 'me' : ''}" style="--c:${esc(s2.color)}" title="${filled(b) ? 'מולא' : 'עוד לא מולא'}"><i></i>${esc(s2.name.replace(/^ענף /, ''))}</span>`; }).join('');
   let act = '';
   const v = !closed && D.review, send = canSendReview() && !closed;
   const sendBtn = send ? `<button class="btn small ${st.k === 'ready' || st.k === 'changes' ? 'gold' : ''}" data-rv="send">📨 ${v ? 'שליחה חוזרת לאישור רמ"ח' : 'שליחה לרמ"ח לאישור'}</button>` : '';
   if (canAll()) act = closed
     ? '<button class="btn small" data-share="1">📤 שליחה שוב ב-WhatsApp</button><button class="btn small" data-reopen="1">🔓 פתיחה מחדש לעריכה</button>'
     : sendBtn + `<button class="btn small ${st.k === 'approved' || (st.k === 'ready' && !send) ? 'gold' : ''}" data-share="1">📤 הפצה ב-WhatsApp</button><button class="btn small" data-close="1">✓ סימון כהופץ</button>`;
-  else if (!closed) { const mine = filled(D.branches[perm.branch] || {}); act = `<div class="hint">${mine ? '✓ מילאת את הענף שלך. אפשר לעדכן עד שהדוח יופץ.' : '✎ הענף שלך עוד לא מולא. ממלאים למטה, בכרטיס המודגש.'}</div>`; }
+  else if (!closed) { const many = perm.branches.length > 1, mine = perm.branches.length && perm.branches.every(i => filled(D.branches[i] || {}));
+    act = `<div class="hint">${mine ? (many ? '✓ מילאת את כל הענפים שלך. אפשר לעדכן עד שהדוח יופץ.' : '✓ מילאת את הענף שלך. אפשר לעדכן עד שהדוח יופץ.')
+      : (many ? '✎ יש ענף שלך שעוד לא מולא. ממלאים למטה, בכרטיסים המודגשים.' : '✎ הענף שלך עוד לא מולא. ממלאים למטה, בכרטיס המודגש.')}</div>`; }
   let rv = '';
   if (v && canAll()) {
     const on = fmtDate(v.at), who = v.by ? ' · ' + esc(nameOf(v)) : '';
@@ -770,11 +780,11 @@ function renderForm() {
     <button class="btn small" data-add="upcoming">+ אירוע</button></div></section>`;
   h += '</fieldset>';
   $('#form').innerHTML = h;
-  // a branch editor (רע"ן) sees everything but edits only their own branch
+  // a branch editor (רע"ן) sees everything but edits only their own branches
   if (!canAll()) {
     $('#form').querySelectorAll('[data-scope]').forEach(sec => {
       if (sec.dataset.scope === 'img') return;
-      const mine = sec.dataset.scope === 'b' + perm.branch;
+      const mine = perm.branches.some(i => sec.dataset.scope === 'b' + i);
       sec.classList.toggle('mine', mine); sec.classList.toggle('ro', !mine);
       if (!mine) sec.querySelectorAll('input, textarea, select, button').forEach(x => x.disabled = true);
     });
@@ -1237,7 +1247,7 @@ $('#jpgBtn').onclick = e => exportAs('jpg', e.currentTarget);
 $('#resetBtn').onclick = () => {
   if (!confirm('לנקות את הטופס לחודש חדש? התוכן הנוכחי יימחק (כדאי להוריד PDF קודם).')) return;
   const m = D.month;
-  if (!canAll()) { const b = D.branches[perm.branch]; b.points = ['', '', '']; b.next = ['']; }
+  if (!canAll()) perm.branches.forEach(i => { const b = D.branches[i]; if (b) { b.points = ['', '', '']; b.next = ['']; } });
   else { D = blank(); D.month = m; }
   renderForm(); save(); renderPreview();
 };
@@ -1473,13 +1483,13 @@ function usersCard() {
       <td class="u-who"><span class="u-name">${esc(u.name || '')}</span><span class="u-mail">${esc(u.email || '')}</span></td>
       <td>${pill(u.status)}</td>
       <td><select data-urole>${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${esc(l.split(' –')[0])}</option>`).join('')}</select></td>
-      <td><select data-ubranch ${u.role === 'ramach' ? 'disabled' : ''}>${branchNames().map((n, i) => `<option value="${i}" ${+u.branch === i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td>
+      <td class="u-br">${branchNames().map((n, i) => `<label><input type="checkbox" data-ubranch value="${i}" ${branchesOf(u).includes(i) ? 'checked' : ''} ${u.role === 'ramach' ? 'disabled' : ''}>${esc(n.replace(/^ענף /, ''))}</label>`).join('')}</td>
       <td class="u-act">${u.status === 'approved' ? '<button class="btn small" data-uact="approve">שמירה</button><button class="btn small" data-uact="reject">ביטול הרשאה</button>'
         : u.status === 'pending' ? '<button class="btn small gold" data-uact="approve">✓ אישור</button><button class="btn small" data-uact="reject">דחייה</button>'
         : '<button class="btn small" data-uact="approve">אישור</button>'}<button class="btn del" title="מחיקת המשתמש מהרשימה" data-uact="remove">✕</button></td></tr>`;
   return `<section class="card users"><h2>ניהול משתמשים ${pend ? `<span class="pill pend">${pend} ממתינים</span>` : ''}</h2>
-    ${U.length ? `<div class="u-wrap"><table class="u-table"><thead><tr><th>שם</th><th>סטטוס</th><th>תפקיד</th><th>ענף</th><th>פעולות</th></tr></thead><tbody>${U.map(row).join('')}</tbody></table></div>` : '<div class="hint">עדיין אין בקשות. מי שנכנס לאתר עם Google בפעם הראשונה ממלא בקשת הרשאה, והיא מופיעה כאן.</div>'}
-    <div class="hint" style="margin-top:6px">רמ"ח עורך את כל הדוח. רע"ן עורך רק את הענף שלו ורואה את השאר. אפשר לאשר כמה עורכים לכל ענף.</div></section>`;
+    ${U.length ? `<div class="u-wrap"><table class="u-table"><thead><tr><th>שם</th><th>סטטוס</th><th>תפקיד</th><th>ענפים</th><th>פעולות</th></tr></thead><tbody>${U.map(row).join('')}</tbody></table></div>` : '<div class="hint">עדיין אין בקשות. מי שנכנס לאתר עם Google בפעם הראשונה ממלא בקשת הרשאה, והיא מופיעה כאן.</div>'}
+    <div class="hint" style="margin-top:6px">רמ"ח עורך את כל הדוח. רע"ן עורך רק את הענפים שסומנו לו (אחד או יותר) ורואה את השאר. אפשר לאשר כמה עורכים לכל ענף.</div></section>`;
 }
 // ---------- admin settings ----------
 function openSettings() {
@@ -1531,8 +1541,8 @@ function viewAs(v) {
   } else {
     if (!realPerm) { save(); realPerm = Object.assign({}, perm); }
     let p, label;
-    if (v.startsWith('u:')) { const u = cloud.users.find(x => x.id === v.slice(2)) || {}; p = { role: u.role, branch: u.branch ?? null }; label = (u.name || u.email) + ' (' + (u.role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + (branchNames()[u.branch] || '')) + ')'; }
-    else { const [, role, b] = v.split(':'); p = { role, branch: b === undefined ? null : +b }; label = role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + branchNames()[+b]; }
+    if (v.startsWith('u:')) { const u = cloud.users.find(x => x.id === v.slice(2)) || {}; p = { role: u.role, branch: u.branch ?? null, branches: branchesOf(u) }; label = (u.name || u.email) + ' (' + roleLabel(u) + ')'; }
+    else { const [, role, b] = v.split(':'); p = { role, branch: b === undefined ? null : +b, branches: b === undefined ? [] : [+b] }; label = role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + branchNames()[+b]; }
     perm = Object.assign({ admin: false }, p);
     $('#vaText').textContent = '👁️ מוצג כ: ' + label + ' – כך הוא רואה את האתר';
     document.body.classList.add('viewing-as');
@@ -1556,15 +1566,19 @@ function refreshUsers() {
 async function openUsers() { $('#usersBody').innerHTML = usersCard(); usersDlg.showModal(); try { await loadUsers(); refreshUsers(); } catch (e) {} }
 $('#usersBtn').onclick = openUsers;
 $('#usersDlg').addEventListener('change', e => {
-  if (e.target.matches('[data-urole]')) e.target.closest('.u-row').querySelector('[data-ubranch]').disabled = e.target.value === 'ramach';
+  if (e.target.matches('[data-urole]')) e.target.closest('.u-row').querySelectorAll('[data-ubranch]').forEach(x => x.disabled = e.target.value === 'ramach');
 });
 $('#usersDlg').addEventListener('click', async e => {
   const b = e.target.closest('[data-uact]'); if (!b || !perm.admin) return;
   const row = b.closest('.u-row'), uid = row.dataset.uid, u = cloud.users.find(x => x.id === uid) || {};
   const { doc, updateDoc, deleteDoc } = cloud.fs, ref = doc(cloud.db, 'users', uid);
-  const role = row.querySelector('[data-urole]').value, branch = +row.querySelector('[data-ubranch]').value;
+  const role = row.querySelector('[data-urole]').value, branches = [...row.querySelectorAll('[data-ubranch]:checked')].map(x => +x.value);
   try {
-    if (b.dataset.uact === 'approve') { await updateDoc(ref, { status: 'approved', role, branch, decidedAt: Date.now() }); toast('✓ ' + (u.name || u.email) + ' אושר: ' + (role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + branchNames()[branch])); }
+    if (b.dataset.uact === 'approve') {
+      if (role === 'raan' && !branches.length) { toast('צריך לסמן לרע"ן לפחות ענף אחד', true); return; }
+      const bs = role === 'raan' ? branches : [];
+      await updateDoc(ref, { status: 'approved', role, branch: bs.length ? bs[0] : null, branches: bs, editKeys: editKeys(bs), decidedAt: Date.now() });
+      toast('✓ ' + (u.name || u.email) + ' אושר: ' + roleLabel({ role, branches: bs })); }
     else if (b.dataset.uact === 'reject') { if (!confirm('לבטל את ההרשאה של ' + (u.name || u.email) + '?')) return; await updateDoc(ref, { status: 'rejected', decidedAt: Date.now() }); toast('ההרשאה בוטלה'); }
     else if (b.dataset.uact === 'remove') { if (!confirm('למחוק את ' + (u.name || u.email) + ' מהרשימה? הוא יוכל לבקש הרשאה מחדש.')) return; await deleteDoc(ref); toast('נמחק מהרשימה'); }
     await loadUsers(); refreshUsers(); renderForm();
@@ -1601,7 +1615,7 @@ function gateScreen(user, p) {
     };
   } else if (p.status === 'pending') {
     gateMsg('הבקשה שלך נשלחה וממתינה לאישור ראש המחלקה. אחרי האישור נכנסים מכאן שוב.');
-    const txt = 'היי, שלחתי בקשת הרשאה לעורך הדוח החודשי של מחלקת תאו"ל (' + (p.role === 'ramach' ? 'רמ"ח' : 'רע"ן ' + (branchNames()[p.branch] || '')) + '). אפשר לאשר כאן: ' + SITE;
+    const txt = 'היי, שלחתי בקשת הרשאה לעורך הדוח החודשי של מחלקת תאו"ל (' + roleLabel(p) + '). אפשר לאשר כאן: ' + SITE;
     box.innerHTML = `<div class="row2"><button class="gbtn" id="regCheck">🔄 בדיקה אם אושרתי</button><a class="gbtn" style="text-decoration:none;color:inherit" target="_blank" href="https://wa.me/?text=${encodeURIComponent(txt)}">💬 עדכון ב-WhatsApp</a></div>`;
     $('#regCheck').onclick = () => location.reload();
   } else {
@@ -1650,7 +1664,7 @@ async function cloudInit() {
       toast('אין חיבור לענן, עובדים על העותק שבמכשיר', true);
     }
     if (!(p.admin || p.status === 'approved')) return gateScreen(user, p);
-    perm = { admin: !!p.admin, role: p.admin ? 'ramach' : p.role, branch: p.branch ?? null };
+    perm = { admin: !!p.admin, role: p.admin ? 'ramach' : p.role, branch: p.branch ?? null, branches: branchesOf(p) };
     cloud.on = true;
     refreshUsers();
     if (perm.admin && !cloud.liveUsers) {
