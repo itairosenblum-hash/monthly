@@ -104,6 +104,41 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 /* a branch logo in place of the symbol */
 .br .bi.logo { width: 12.5mm; height: 12.5mm; margin: 0; background: #fff; box-shadow: 0 0 0 .3mm #fff; }
 .br .bi.logo img { width: 100%; height: 100%; display: block; }
+.evs { display: contents; }
+.cell .ct { display: flex; flex-direction: column; gap: .8mm; min-width: 0; }
+.top, .effs, .bot { display: contents; }
+
+/* landscape (html.land, set by app/build-standalone.js): the words and the efforts share a row, and so do the dates and the photos */
+.land .page { width: 297mm; height: 210mm; }
+.land .mast { height: 24mm; }
+.land .mast .emblem { right: 9mm; top: 2mm; width: 20mm; height: 20mm; }
+.land .mast .t { padding: 0 33mm 0 0; display: flex; flex-direction: column; justify-content: center; }
+.land .mast h1 { white-space: nowrap; }
+.land .mast h1 br { display: none; }
+.land .mast .m { margin-top: .5mm; }
+.land .mast .photos { width: 46%; clip-path: polygon(0 0, 100% 0, 95% 100%, 0 100%); }
+.land .mast .photos div { background-position: center 48%; }
+.land .body { padding: 3mm 9mm 0; gap: 2mm; }
+.land .top { display: flex; gap: 4mm; flex: none; align-items: stretch; }
+.land .top .intro { flex: 1 1 0; min-width: 0; }
+.land .top .effs { flex: 1.9 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1.2mm; }
+.land .top .efforts { flex: 1; }
+.land .eff { padding: 1.4mm 2mm; }
+.land .matrix { gap: 1.4mm; }
+.land .br { flex-direction: row; justify-content: flex-start; text-align: right; gap: 2mm; padding: 1mm 2mm; }
+.land .br .bi { flex: none; }
+.land .br .bi.logo { width: 11.5mm; height: 11.5mm; }
+.land .br .bi:not(.logo) { margin: 0 2.25mm; }
+.land .cell { flex-direction: row; align-items: center; gap: 1.8mm; padding: 1mm 1.8mm; }
+.land .next { padding: 1mm 1.9mm; }
+.land .bot { display: flex; gap: 3mm; flex: none; align-items: stretch; }
+.land .bot .events { flex: 1 1 0; min-width: 0; }
+.land .bot .gallery { flex: 1 1 0; min-width: 0; }
+.land .bot .gallery figure { height: 23mm; }
+.land .bot .gallery figcaption { font-size: 7.5pt; padding: .7mm 1.5mm; }
+.land .bot .evs { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm; flex: 1; min-width: 0; }
+.land .bot.solo .evs { grid-template-columns: repeat(4, 1fr); }
+.land .foot { margin: 2mm 9mm 3.5mm; padding-top: 1.2mm; }
 </style>
 <script src="content.js"></script>
 <script src="masthead.js"></script>
@@ -112,7 +147,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 <div class="page" id="root"></div>
 <script>
 (function () {
-  const D = window.DATA;
+  const D = window.DATA, LAND = document.documentElement.classList.contains('land');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   // branch icons (same as the other versions) and topic symbols
   const I = {
@@ -147,11 +182,11 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   let h = `<header class="mast">${IMGS.length ? '' : pattern}
     ${D.sample ? '<div class="sample-badge">דוגמה – תוכן להמחשה בלבד</div>' : ''}
     <img class="emblem" src="images/emblem.webp" alt="">
-    <div class="t"><h1>סיכום חודשי<br><span>${esc(D.department)}</span></h1><div class="m">${esc(D.month)}</div></div>
+    <div class="t"><h1>סיכום חודשי <br><span>${esc(D.department)}</span></h1><div class="m">${esc(D.month)}</div></div>
     ${IMGS.length ? `<div class="photos">${IMGS.map(u => `<div style="background-image:url('${u}')"></div>`).join('')}</div>` : ''}
   </header>
   <div class="bar">${D.branches.map(b => `<i style="background:${b.color}"></i>`).join('')}</div>
-  <main class="body">`;
+  <main class="body"><div class="top">`;
 
   if (D.intro && D.intro.text)
     h += `<section class="intro"><div class="q">”</div><div class="ib"><div class="it">${esc(D.intro.title)}</div><div class="tx">${esc(D.intro.text)}</div>${(D.intro.signer||D.intro.role) ? `<div class="sg">– <b>${esc(D.intro.signer)}</b>${D.intro.signer&&D.intro.role?', ':''}${esc(D.intro.role)}</div>` : ''}</div></section>`;
@@ -162,33 +197,35 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
       return w.map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join(''); };
   const E = (D.efforts || []).filter(e => e.title || e.text);
   if (E.length) {
-    h += `<div class="sec">מאמצים מחלקתיים <small>נושאים שכמה ענפים עובדים עליהם יחד</small></div>
+    h += `<div class="effs"><div class="sec">מאמצים מחלקתיים <small>נושאים שכמה ענפים עובדים עליהם יחד</small></div>
     <div class="efforts" style="--n:${Math.min(E.length, 3)}">${E.map(e => { used.add(e.sym || 'star'); return `<div class="eff">${sym(e.sym || 'star')}<div><h4>${esc(e.title)}</h4>${e.text ? `<p>${esc(e.text)}</p>` : ''}
-      ${whoTags(e) ? `<div class="who">${whoTags(e)}</div>` : ''}</div></div>`; }).join('')}</div>`;
+      ${whoTags(e) ? `<div class="who">${whoTags(e)}</div>` : ''}</div></div>`; }).join('')}</div></div>`;
   }
+  h += '</div>';
 
   const B = D.branches;
   const cols = Math.max(1, Math.min(5, Math.max(...B.map(b => (b.points || []).length))));
   const anyDept = B.some(b => (b.pmeta || []).some((m, i) => m && m.dept && (b.points || [])[i]));
   h += `<div class="sec">עיקרי הדברים לפי ענף <small>כל משבצת היא נושא, עם הסמל שלו</small></div>
-  <div class="matrix" style="grid-template-columns: 23mm repeat(${cols}, 1fr) 29mm; grid-template-rows: repeat(${B.length}, minmax(0, 1fr))">
+  <div class="matrix" style="grid-template-columns: ${LAND ? '41mm' : '23mm'} repeat(${cols}, 1fr) ${LAND ? '46mm' : '29mm'}; grid-template-rows: repeat(${B.length}, minmax(0, 1fr))">
   ${B.map(b => `<div class="br" style="--c:${b.color}"><span class="bi ${LOGO(b) ? 'logo' : ''}">${LOGO(b) ? `<img src="${LOGO(b)}" alt="">` : svg(b.icon)}</span>${esc(b.name)}</div>` +
     Array.from({ length: cols }, (_, i) => {
       const p = (b.points || [])[i]; if (!p) return '<div class="cell empty"></div>';
       const meta = (b.pmeta || [])[i] || {};
       const k = meta.sym || b.icon; used.add(k); const [t, x] = split(p);
-      return `<div class="cell ${meta.dept ? 'dept' : ''}" style="--c:${b.color}">${meta.dept ? '<span class="dtag">מאמץ מחלקתי</span>' : ''}${sym(k)}${t ? `<b>${esc(t)}</b>` : ''}<span>${esc(x)}</span></div>`;
+      return `<div class="cell ${meta.dept ? 'dept' : ''}" style="--c:${b.color}">${meta.dept ? '<span class="dtag">מאמץ מחלקתי</span>' : ''}${sym(k)}<div class="ct">${t ? `<b>${esc(t)}</b>` : ''}<span>${esc(x)}</span></div></div>`;
     }).join('') +
     `<div class="next" style="--c:${b.color}"><u>בחודש הבא</u>${(b.next || []).map(x => `<div>${esc(x)}</div>`).join('')}</div>`).join('')}
   </div>`;
 
+  h += `<div class="bot ${(D.upcoming || []).length && (D.gallery || []).length ? '' : 'solo'}">`;
   if (D.upcoming && D.upcoming.length)
-    h += `<div class="events"><div class="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>במבט קדימה</div>${D.upcoming.slice(0, 4).map(e => `<div class="ev"><span class="d">${esc(e.date)}</span><span>${esc(e.text)}</span></div>`).join('')}</div>`;
+    h += `<div class="events"><div class="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>במבט קדימה</div><div class="evs">${D.upcoming.slice(0, 4).map(e => `<div class="ev"><span class="d">${esc(e.date)}</span><span>${esc(e.text)}</span></div>`).join('')}</div></div>`;
 
   const G = (D.gallery || []).slice(0, 3);
   if (G.length) h += `<div class="gallery" style="--n:${G.length}">${G.map(g => `<figure><img src="${g.src}" alt="">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
 
-  h += `</main><div class="foot"><span>${esc(D.footer)}</span><span><b>${esc(D.department)}</b> · ${esc(D.month)}</span></div>`;
+  h += `</div></main><div class="foot"><span>${esc(D.footer)}</span><span><b>${esc(D.department)}</b> · ${esc(D.month)}</span></div>`;
 
   const root = document.getElementById('root');
   root.innerHTML = h;

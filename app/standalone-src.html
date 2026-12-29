@@ -304,7 +304,8 @@ fieldset.locked:disabled { opacity: .6; }
   <div class="preview">
     <div class="pv-bar">
       <b>תצוגה מקדימה</b>
-      <span class="seg"><button data-v="one" class="on">עמוד אחד</button><button data-v="two">שני עמודים</button><button data-v="matrix">מטריצה</button><button data-v="wide">לרוחב</button></span>
+      <span class="seg"><button data-f="one" class="on">עמוד אחד</button><button data-f="two">שני עמודים</button><button data-f="matrix">מטריצה</button></span>
+      <span class="seg" id="oriSeg" title="כיוון הדף"><button data-o="tall" class="on">לאורך</button><button data-o="wide">לרוחב</button></span>
       <span class="zoom" title="זום לתצוגה המקדימה (גם צביטה בטלפון, או Ctrl + גלגלת)"><button id="zOut" aria-label="הקטנה">−</button><span id="zVal">100%</span><button id="zIn" aria-label="הגדלה">+</button><button id="zFit" title="התאמה לרוחב">⤢</button></span>
       <span class="spacer"></span>
       <span class="hint" id="fitInfo"></span>
@@ -466,6 +467,7 @@ const symSelect = (p, v, auto) => `<select class="sym-sel" data-p="${p}" title="
 const ICONS = { box: 'ארגז', truck: 'משאית', shield: 'מגן', check: 'לוח בדיקה', plan: 'תכנון ותקציב', anchor: 'עוגן' };
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, v) };
 let reports = {}, D, userImgs = {}, view = 'one', saveTimer = null, renderTimer = null;
+const isWide = () => view === 'wide' || view === 'matrixwide'; // a landscape page
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -747,7 +749,7 @@ function renderForm() {
   </section>`;
   h += closed ? `<div class="lock-banner">🔒 הדוח של ${esc(D.month)} סגור והופץ, ולכן אי אפשר לערוך אותו. כדי לשנות משהו לוחצים "פתיחה מחדש לעריכה" למעלה.</div>` : '';
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
-  h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד ולרוחב: עד 5). ${canAll() ? 'לכל תמונה בוחרים: למעלה בכותרת (עד 2, בלי כיתוב), בסוף הדוח, או לא להציג' : 'רמ"ח בוחר איפה כל תמונה מופיעה'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
+  h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד: עד 5). ${canAll() ? 'לכל תמונה בוחרים: למעלה בכותרת (עד 2, בלי כיתוב), בסוף הדוח, או לא להציג' : 'רמ"ח בוחר איפה כל תמונה מופיעה'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
     <div class="imgs">${Object.keys(imgs).filter(k => showOldImgs || isOwnImg(k)).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''} ${placeOf(k) === 'off' ? 'off' : ''}">
       ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${canRemoveImg(k) ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button><button class="rm ed" title="עריכת הכיתוב" data-edimg="${esc(k)}">✏️</button>` : ''}
       <img src="${imgs[k]}"><div class="cap">${esc(metaOf(k).caption || k.replace(/^images\//, ''))}${metaOf(k).month && metaOf(k).month !== D.month ? ` · ${esc(metaOf(k).month)}` : ''}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div>
@@ -953,7 +955,7 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !e.target.closest('#pvWrap')) e.preventDefault(); }, { passive: false });
 zoomGestures(wrap, x => x, y => y);
 // inside the iframe, positions are relative to the scaled frame
-const pvW = () => view === 'wide' ? 1190 : 860; // the frame is a little wider than the page
+const pvW = () => isWide() ? 1190 : 860; // the frame is a little wider than the page
 const pvScale = () => pv.getBoundingClientRect().width / pvW();
 function fitPreview() {
   if (wrap.clientWidth < 50) return; // preview hidden (phone, edit tab)
@@ -968,15 +970,29 @@ function fitPreview() {
 function showFit() {
   if (view === 'two') return;
   let f = null; try { f = pv.contentWindow.__fitted; } catch (e) {}
-  $('#fitInfo').textContent = f ? (f < ({ matrix: 9.45, wide: 10.45 }[view] || 10.95) ? `הטקסט הוקטן ל-${f.toFixed(1)}pt כדי להיכנס בעמוד` : 'הכול נכנס בגודל מלא') : '';
+  $('#fitInfo').textContent = f ? (f < ({ matrix: 9.45, matrixwide: 9.45, wide: 10.45 }[view] || 10.95) ? `הטקסט הוקטן ל-${f.toFixed(1)}pt כדי להיכנס בעמוד` : 'הכול נכנס בגודל מלא') : '';
 }
 window.addEventListener('resize', fitPreview);
+// the format, and for one page / matrix also the direction of the page; each of the two remembers its own direction
+let format = 'one';
+const LS_ORI = 'taol-monthly-orientation';
+let ori = {}; try { ori = JSON.parse(store.get(LS_ORI)) || {}; } catch (e) {}
+function pickView(f, o) {
+  format = f;
+  if (o) { ori[f] = o; try { store.set(LS_ORI, JSON.stringify(ori)); } catch (e) {} }
+  const wide = f !== 'two' && ori[f] === 'wide';
+  view = f === 'two' ? 'two' : f === 'matrix' ? (wide ? 'matrixwide' : 'matrix') : (wide ? 'wide' : 'one');
+  document.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x.dataset.f === f));
+  document.querySelectorAll('[data-o]').forEach(x => x.classList.toggle('on', (x.dataset.o === 'wide') === wide));
+  $('#oriSeg').style.display = f === 'two' ? 'none' : '';
+}
+pickView('one');
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); view = b.dataset.v; renderPreview();
+  pickView(b.dataset.f || format, b.dataset.o); renderPreview();
 });
 
 // ---------- print / save as PDF ----------
-const VIEW_SUFFIX = { one: ' - עמוד אחד', matrix: ' - מטריצה', wide: ' - לרוחב' };
+const VIEW_SUFFIX = { one: ' - עמוד אחד', matrix: ' - מטריצה', wide: ' - עמוד אחד לרוחב', matrixwide: ' - מטריצה לרוחב' };
 const safeName = s => String(s || '').replace(/"/g, '״').replace(/[\\/:*?<>|]+/g, '-').trim();
 function doPrint() {
   printHelp.open && printHelp.close();
@@ -993,7 +1009,7 @@ $('#goPrint').onclick = doPrint;
 
 // ---------- direct download as JPG / PDF (all in the browser) ----------
 const MM = 96 / 25.4, A4_W = 210 * MM, A4_H = 297 * MM, SCALE = 2;
-const pageW = () => view === 'wide' ? A4_H : A4_W, pageH = () => view === 'wide' ? A4_W : A4_H; // "wide" is a landscape page
+const pageW = () => isWide() ? A4_H : A4_W, pageH = () => isWide() ? A4_W : A4_H;
 
 // draw the preview document into a canvas: the browser renders it inside an SVG <foreignObject>
 async function snapshot(noText) {
