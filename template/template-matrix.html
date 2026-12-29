@@ -72,8 +72,10 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 
 .gallery { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2.4mm; flex: none; }
 .gallery figure { margin: 0; position: relative; height: 24mm; border-radius: 2.5mm; overflow: hidden; }
-.gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.gallery figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 4mm 2.5mm 1.4mm; color: #fff; font-size: 8pt; font-weight: 600; line-height: 1.25; background: linear-gradient(0deg, rgba(8,20,40,.85), rgba(8,20,40,0)); }
+.gallery img { flex: 1 1 0; min-height: 0; width: 100%; object-fit: cover; display: block; }
+/* caption: a solid navy label with a gold line, below the photo (the same in every version) */
+.gallery figure { display: flex; flex-direction: column; }
+.gallery figcaption { flex: none; padding: 1mm 2.5mm; background: var(--navy); border-top: .7mm solid var(--gold); color: #fff; font-weight: 700; font-size: 8pt; line-height: 1.3; text-align: center; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 1mm 3mm; font-size: .78em; color: var(--muted); align-items: center; flex: none; }
 .legend span { display: inline-flex; align-items: center; gap: 1mm; }
