@@ -9,6 +9,9 @@ const images = {};
 for (const f of ['saar6.jpg', 'submarine.jpg']) images['images/' + f] = b64(T('images/' + f), 'image/jpeg');
 
 const emblem = b64(T('images/emblem.webp'), 'image/webp'); // the department's emblem, in the header of every version
+// branch logos: not in the photo picker; the editor puts them into the templates in place of their paths
+const logos = {};
+for (const f of ['logo-logistics.webp', 'logo-supply.webp', 'logo-readiness.webp']) logos['images/' + f] = b64(T('images/' + f), 'image/webp');
 
 // page numbers for the two-page version (browser print has no footer template)
 const pageNums = '@page { @bottom-center { content: counter(pages) " / " counter(page); font-family: Arial; font-size: 8px; color: #8A94A3; } }\n</style>';
@@ -23,7 +26,7 @@ const pdfFonts = {};
 for (const w of [300, 400, 700, 800, 900]) pdfFonts[w] = fs.readFileSync(T(`fonts/pdf/heebo-${w}.ttf`)).toString('base64');
 const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'sample-content.json'), 'utf8'));
 
-const assets = 'const ASSETS = ' + JSON.stringify({ fonts, images, emblem, templates, sample, pdfFonts }).replace(/</g, '\\u003c') + ';';
+const assets = 'const ASSETS = ' + JSON.stringify({ fonts, images, emblem, logos, templates, sample, pdfFonts }).replace(/</g, '\\u003c') + ';';
 const fontFace = `@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(${fonts.hebrew}) format('woff2'); unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+FB1D-FB4F; }
 @font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(${fonts.latin}) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }`;
 

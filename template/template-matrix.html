@@ -101,6 +101,9 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 .events .ev .d { background: var(--gold) !important; color: var(--navy) !important; }
 /* the department's emblem, right of the title */
 .mast .emblem { position: absolute; z-index: 1; right: 10mm; top: 5.5mm; width: 23mm; height: 23mm; }
+/* a branch logo in place of the symbol */
+.br .bi.logo { width: 12.5mm; height: 12.5mm; margin: 0; background: #fff; box-shadow: 0 0 0 .3mm #fff; }
+.br .bi.logo img { width: 100%; height: 100%; display: block; }
 </style>
 <script src="content.js"></script>
 <script src="masthead.js"></script>
@@ -130,6 +133,8 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
     doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
     star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   };
+  // branch logos (images/): shown instead of the branch symbol when the branch has one
+  const LOGO = b => { const n = String(b.name); return /לוגיסטיקה/.test(n) ? 'images/logo-logistics.webp' : /הספקה/.test(n) ? 'images/logo-supply.webp' : /כשירות/.test(n) ? 'images/logo-readiness.webp' : ''; };
   const NAMES = D.symbolNames || {};
   const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[k] || I.star}</svg>`;
   const sym = k => `<span class="sym">${svg(k)}</span>`;
@@ -167,7 +172,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   const anyDept = B.some(b => (b.pmeta || []).some((m, i) => m && m.dept && (b.points || [])[i]));
   h += `<div class="sec">עיקרי הדברים לפי ענף <small>כל משבצת היא נושא, עם הסמל שלו</small></div>
   <div class="matrix" style="grid-template-columns: 23mm repeat(${cols}, 1fr) 29mm; grid-template-rows: repeat(${B.length}, minmax(0, 1fr))">
-  ${B.map(b => `<div class="br" style="--c:${b.color}"><span class="bi">${svg(b.icon)}</span>${esc(b.name)}</div>` +
+  ${B.map(b => `<div class="br" style="--c:${b.color}"><span class="bi ${LOGO(b) ? 'logo' : ''}">${LOGO(b) ? `<img src="${LOGO(b)}" alt="">` : svg(b.icon)}</span>${esc(b.name)}</div>` +
     Array.from({ length: cols }, (_, i) => {
       const p = (b.points || [])[i]; if (!p) return '<div class="cell empty"></div>';
       const meta = (b.pmeta || [])[i] || {};
