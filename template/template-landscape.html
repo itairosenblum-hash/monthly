@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>סיכום חודשי – לרוחב</title>
+<style>
+@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(fonts/heebo-hebrew.woff2) format('woff2'); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: 'Heebo'; font-weight: 100 900; src: url(fonts/heebo-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+:root { --navy:#12233D; --navy-2:#1C3557; --ink:#1E2633; --muted:#5F6B7A; --line:#E3E6EB; --soft:#F5F6F8; --gold:#D4A84B; }
+@page { size: A4 landscape; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media screen { body { background: #D9DCE1; padding: 24px 0; } .page { margin: 0 auto; box-shadow: 0 4px 24px rgba(0,0,0,.15); } }
+
+/* one landscape page; font-size here is auto-reduced by script if content overflows */
+.page { width: 297mm; height: 210mm; overflow: hidden; background: #fff; display: flex; flex-direction: column; font-size: 10.5pt; line-height: 1.38; }
+
+.mast { position: relative; flex: none; height: 27mm; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, #1F3F66 0%, #0B1B33 60%, #081428 100%); color: #fff; }
+.mast .t { position: absolute; right: 9mm; top: 0; bottom: 1mm; display: flex; flex-direction: column; justify-content: center; }
+.mast h1 { margin: 0; font-size: 25pt; font-weight: 900; line-height: 1.1; white-space: nowrap; }
+.mast h1 span { color: var(--gold); }
+.mast .m { font-size: 14pt; font-weight: 300; line-height: 1.25; }
+.mast .panels { position: absolute; top: 0; bottom: 0; left: 0; width: 46%; }
+.mast .panel { position: absolute; top: 0; bottom: 0; background-size: cover; }
+.mast .panels.n1 .panel { left: 0; width: 100%; clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%); background-position: center 45%; }
+.mast .panels.n2 .p0 { left: 0; width: 51.5%; clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%); background-position: center 42%; }
+.mast .panels.n2 .p1 { left: 46.5%; width: 53.5%; clip-path: polygon(11.5% 0, 100% 0, 88.5% 100%, 0 100%); background-position: 50% 56%; }
+.bar { flex: none; display: flex; height: 3px; }
+.bar i { flex: 1; }
+.sample-badge { position: absolute; top: 3mm; left: 50%; z-index: 2; background: #E5484D; color: #fff; font-weight: 700; font-size: 8.5pt; padding: 2px 12px; border-radius: 4px; }
+
+/* three columns, right to left: head of department + efforts | branches | photos + next month */
+.body { flex: 1; min-height: 0; display: grid; grid-template-columns: 68mm minmax(0, 1fr) 70mm; grid-template-rows: minmax(0, 1fr); gap: 4.5mm; padding: 4mm 9mm 0; }
+.col { display: flex; flex-direction: column; gap: 2.4mm; min-height: 0; min-width: 0; }
+.sec { flex: none; display: flex; align-items: center; gap: 2mm; font-weight: 800; color: var(--navy); font-size: 1.12em; line-height: 1.2; }
+.sec::after { content: ""; flex: 1; height: 1px; background: #D5DAE1; }
+
+.intro { flex: none; background: linear-gradient(135deg, #FBF4E2, #FFFDF8 70%); border: 1px solid #EBDDB8; border-right: 5px solid var(--gold); border-radius: 3mm; padding: 2.8mm 3.6mm; }
+.intro.only { flex: 1 0 auto; }
+.intro .it { display: flex; align-items: flex-start; gap: 2mm; font-weight: 800; color: var(--navy); font-size: 1.12em; line-height: 1.2; margin-bottom: 1.4mm; }
+.intro .q { font-size: 2.4em; line-height: .8; height: .5em; font-weight: 900; color: var(--gold); }
+.intro .tx { font-weight: 400; white-space: pre-line; }
+.intro .sg { margin-top: 1.4mm; font-size: .9em; color: var(--muted); text-align: left; }
+.intro .sg b { color: var(--navy); }
+.intro .sg span { display: inline-block; }
+
+.sec.e { margin-top: 1mm; }
+.eff { flex: 1 0 auto; display: flex; gap: 2.4mm; align-items: center; background: #FFFDF8; border: 1.2px solid var(--gold); border-radius: 2.6mm; padding: 2.2mm 2.6mm; }
+.eff .sym { flex: none; width: 7mm; height: 7mm; border-radius: 1.6mm; background: var(--navy); display: grid; place-items: center; }
+.sym svg { width: 4.4mm; height: 4.4mm; }
+.eff > div { min-width: 0; }
+.eff h4 { margin: 0; font-size: 1.04em; font-weight: 800; color: var(--navy); line-height: 1.25; }
+.eff p { margin: .4mm 0 0; }
+.who { display: flex; flex-wrap: wrap; gap: 1mm; margin-top: 1.2mm; }
+.who span { font-size: .8em; line-height: 1.45; padding: 0 1.8mm; border-radius: 6px; color: #fff; background: var(--c); }
+.who span.all { background: var(--navy); color: #F2D27A; font-weight: 700; }
+
+/* a branch: its name on the right, its points beside it. Own height + an equal share of the spare height */
+.branch { flex: 1 0 auto; display: flex; border: 1px solid var(--line); border-radius: 2.6mm; overflow: hidden; }
+.b-head { flex: none; width: 25mm; background: var(--c); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; padding: 1.2mm; text-align: center; font-weight: 800; font-size: 1.04em; line-height: 1.15; }
+.b-head .bi { width: 8mm; height: 8mm; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; }
+.b-head .bi svg { width: 4.8mm; height: 4.8mm; }
+.points { flex: 1; min-width: 0; list-style: none; margin: 0; padding: .4em 3mm; display: flex; flex-direction: column; justify-content: center; gap: .18em; }
+.points li { position: relative; padding-right: 3.6mm; }
+.points li::before { content: ""; position: absolute; right: 0; top: .48em; width: .42em; height: .42em; border-radius: 50%; background: var(--c); }
+
+/* photos: they take the height that next month's topics leave free */
+.gallery { flex: 1 1 0; min-height: calc(var(--r) * var(--ph, 27mm)); max-height: calc(var(--r) * 50mm); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--r), minmax(0, 1fr)); gap: 2mm; }
+.gallery figure { margin: 0; position: relative; min-height: 0; border-radius: 2.6mm; overflow: hidden; background: #DDE2E8; }
+.gallery figure.w { grid-column: 1 / -1; }
+.gallery img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.gallery figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 4mm 2mm 1.2mm; background: linear-gradient(transparent, rgba(10,20,35,.85)); color: #fff; font-weight: 700; font-size: 7.5pt; line-height: 1.25; }
+
+.nm { flex: 1 0 auto; display: flex; flex-direction: column; border-radius: 3mm; overflow: hidden; border: 1px solid var(--line); background: var(--soft); }
+.gallery + .nm { flex: none; }
+.nm .h { flex: none; display: flex; align-items: center; gap: 2mm; background: linear-gradient(135deg, var(--navy), var(--navy-2)); color: #fff; font-weight: 800; font-size: 1.12em; line-height: 1.2; padding: 1.7mm 3mm; }
+.nm .h svg { width: 1.2em; height: 1.2em; color: var(--gold); }
+.dates { padding: 1.8mm 3mm; background: #fff; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 1.1mm; }
+.dates div { display: flex; gap: 2mm; align-items: baseline; font-size: .94em; line-height: 1.3; }
+.dates .d { flex: none; min-width: 11.5mm; text-align: center; background: var(--gold); color: var(--navy); font-weight: 800; font-size: .94em; border-radius: 1.2mm; padding: 0 1.4mm; direction: ltr; }
+.topics { flex: 1; padding: 1.8mm 3mm; display: flex; flex-direction: column; justify-content: space-evenly; gap: 1.2mm; }
+.topics section { border-right: 3px solid var(--c); padding-right: 2mm; font-size: .92em; line-height: 1.3; }
+.topics b { color: var(--c); font-weight: 800; }
+
+.foot { flex: none; margin: 3mm 9mm 4mm; padding-top: 1.4mm; border-top: 1.5px solid var(--navy); display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--muted); }
+.foot b { color: var(--navy); }
+</style>
+<script src="content.js"></script>
+<script src="masthead.js"></script>
+</head>
+<body>
+<div class="page" id="root"></div>
+<script>
+(function () {
+  const D = window.DATA;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const I = {
+    anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13M8 10h8"/><path d="M5 13a7 7 0 0 0 14 0"/>',
+    plan: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8 17v-3M12 17v-5M16 17v-2"/>',
+    shield: '<path d="M12 3 5 6v5.5c0 4.3 3 7.8 7 9.5 4-1.7 7-5.2 7-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
+    truck: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.7"/><circle cx="17" cy="17.5" r="1.7"/>',
+    box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
+    people: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 14.2c2.3-.4 4.4 1.1 5 4.3"/>',
+    check: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4"/><path d="m8.8 13 2.2 2.2 4.2-4.4"/>',
+    school: '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c1.6 1.6 3.4 2.3 5.5 2.3s3.9-.7 5.5-2.3V11"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
+    coins: '<ellipse cx="12" cy="6.5" rx="7" ry="2.8"/><path d="M5 6.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"/><path d="M5 11.5v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"/>',
+    wrench: '<path d="M14 4a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3l9-9a4 4 0 0 1-2-2z"/>',
+    handshake: '<path d="M3 12l4-4 4 2 3-2 4 1 3 3-6 6-3-2-2 1z"/><path d="M11 10l3 3"/>',
+    chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+    bus: '<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/>',
+    doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  };
+  const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[k] || I.star}</svg>`;
+  const whoTags = e => { const w = (e.who || []).filter(i => D.branches[i]);
+      // every branch in it: one "department-wide" tag, in navy and gold (a color no branch uses)
+      if (D.branches.length > 1 && D.branches.every((_, i) => w.includes(i))) return '<span class="all">מאמץ כלל מחלקתי</span>';
+      return w.map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join(''); };
+  const B = D.branches, IMGS = (D.heroImages || []).slice(0, 2);
+  const has = x => String(x ?? '').trim() !== '';
+
+  let h = `<header class="mast">
+    ${IMGS.length ? `<div class="panels n${IMGS.length}">${IMGS.map((u, i) => `<div class="panel p${i}" style="background-image:url('${u}')"></div>`).join('')}</div>` : ''}
+    ${D.sample ? '<div class="sample-badge">דוגמה – תוכן להמחשה בלבד</div>' : ''}
+    <div class="t"><h1>סיכום חודשי <span>${esc(D.department)}</span></h1><div class="m">${esc(D.month)}</div></div>
+  </header>
+  <div class="bar">${B.map(b => `<i style="background:${b.color}"></i>`).join('')}</div>
+  <main class="body">`;
+
+  // right: the head of department's words, the main efforts below
+  const E = (D.efforts || []).filter(e => has(e.title) || has(e.text));
+  const intro = D.intro && has(D.intro.text);
+  const right = (intro ? `<section class="intro ${E.length ? '' : 'only'}"><div class="it"><span class="q">”</span>${esc(D.intro.title)}</div><div class="tx">${esc(D.intro.text)}</div>${(D.intro.signer || D.intro.role) ? `<div class="sg">– <b>${esc(D.intro.signer)}</b>${D.intro.signer && D.intro.role ? ', ' : ''}<span>${esc(D.intro.role)}</span></div>` : ''}</section>` : '')
+    + (E.length ? `<div class="sec e">מאמצים מרכזיים</div>${E.map(e => `<div class="eff"><span class="sym">${svg(e.sym || 'star')}</span><div>${has(e.title) ? `<h4>${esc(e.title)}</h4>` : ''}${has(e.text) ? `<p>${esc(e.text)}</p>` : ''}${whoTags(e) ? `<div class="who">${whoTags(e)}</div>` : ''}</div></div>`).join('')}` : '');
+
+  // middle: the branches
+  const mid = B.map(b => `<article class="branch" style="--c:${b.color}"><div class="b-head"><span class="bi">${svg(b.icon)}</span>${esc(b.name)}</div>
+    <ul class="points">${(b.points || []).filter(has).map(p => `<li>${esc(p)}</li>`).join('')}</ul></article>`).join('');
+
+  // left: photos (up to 5; an odd first photo is a wide one), and next month: dates, then each branch's topics
+  const G = (D.gallery || []).slice(0, 5), n = G.length;
+  const wide = i => n <= 2 || (n % 2 === 1 && i === 0);
+  const U = (D.upcoming || []).filter(e => has(e.date) || has(e.text));
+  const N = B.map(b => ({ b, t: (b.next || []).filter(has) })).filter(x => x.t.length);
+  const left = (n ? `<div class="gallery" style="--r:${n <= 2 ? n : Math.ceil(n / 2)}">${G.map((g, i) => `<figure class="${wide(i) ? 'w' : ''}"><img src="${g.src}" alt="">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : '')
+    + (U.length || N.length ? `<section class="nm"><div class="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>נושאים לחודש הבא</div>
+      ${U.length ? `<div class="dates">${U.map(e => `<div>${has(e.date) ? `<span class="d">${esc(e.date)}</span>` : ''}<span>${esc(e.text)}</span></div>`).join('')}</div>` : ''}
+      ${N.length ? `<div class="topics">${N.map(({ b, t }) => `<section style="--c:${b.color}"><b>${esc(String(b.name).replace(/^ענף /, ''))}:</b> ${t.map(esc).join(' · ')}</section>`).join('')}</div>` : ''}</section>` : '');
+
+  // an empty side column gives its width to the branches
+  const cols = [right && '68mm', 'minmax(0, 1fr)', left && '70mm'].filter(Boolean).join(' ');
+  h = h.replace('<main class="body">', `<main class="body" style="grid-template-columns:${cols}">`);
+  h += `${right ? `<div class="col">${right}</div>` : ''}<div class="col">${mid}</div>${left ? `<div class="col">${left}</div>` : ''}
+  </main><div class="foot"><span>${esc(D.footer)}</span><span><b>${esc(D.department)}</b> · ${esc(D.month)}</span></div>`;
+
+  const root = document.getElementById('root');
+  root.innerHTML = h;
+  document.title = `סיכום חודשי – ${D.department} – ${D.month}`;
+
+  // auto-fit: shrink the text until all three columns fit; below 8.5pt the photos also get lower
+  const fit = () => {
+    let size = 10.5, ph = 27;
+    root.style.fontSize = ''; root.querySelectorAll('.col').forEach(c => { c.style.fontSize = ''; }); root.style.setProperty('--ph', ph + 'mm');
+    const over = () => [...root.querySelectorAll('.col')].some(c => { const last = c.lastElementChild;
+      return last && last.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom + 0.5; });
+    while (over()) {
+      if (size < 8.55 && ph > 17) { ph -= 1; root.style.setProperty('--ph', ph + 'mm'); continue; }
+      if (size <= 6) break;
+      size -= 0.2; root.style.fontSize = size + 'pt';
+    }
+    // a side column with room to spare gets larger text (up to a quarter more), so it doesn't look empty; next to photos, the photos get the room
+    const cs = [...root.querySelectorAll('.col')];
+    cs.filter(c => !c.querySelector('.branch')).forEach(c => {
+      for (let k = c.querySelector('.gallery') ? 1.05 : 1.25; k > 1.01; k -= 0.05) { c.style.fontSize = k.toFixed(2) + 'em'; if (!over()) return; }
+      c.style.fontSize = '';
+    });
+    window.__fitted = size;
+  };
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { fit(); setTimeout(fit, 400); });
+})();
+</script>
+</body>
+</html>

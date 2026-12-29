@@ -46,8 +46,8 @@ main { flex: 1; display: flex; min-height: 0; }
 .form { width: 50%; min-width: 440px; overflow-y: auto; padding: 16px 18px 60px; }
 .preview { flex: 1; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: #D3D7DD; min-width: 0; }
 .pv-bar { flex: none; display: flex; gap: 6px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line); font-size: 13px; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.seg button { border: 0; background: #fff; padding: 5px 12px; cursor: pointer; }
+.seg { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { white-space: nowrap; border: 0; background: #fff; padding: 5px 12px; cursor: pointer; }
 .img .rm.ed { top: 30px; color: inherit; }
 .seg button.on { background: var(--navy); color: #fff; }
 .pv-wrap { flex: 1; overflow: auto; position: relative; touch-action: pan-x pan-y; }
@@ -304,7 +304,7 @@ fieldset.locked:disabled { opacity: .6; }
   <div class="preview">
     <div class="pv-bar">
       <b>תצוגה מקדימה</b>
-      <span class="seg"><button data-v="one" class="on">עמוד אחד</button><button data-v="two">שני עמודים</button><button data-v="matrix">מטריצה</button></span>
+      <span class="seg"><button data-v="one" class="on">עמוד אחד</button><button data-v="two">שני עמודים</button><button data-v="matrix">מטריצה</button><button data-v="wide">לרוחב</button></span>
       <span class="zoom" title="זום לתצוגה המקדימה (גם צביטה בטלפון, או Ctrl + גלגלת)"><button id="zOut" aria-label="הקטנה">−</button><span id="zVal">100%</span><button id="zIn" aria-label="הגדלה">+</button><button id="zFit" title="התאמה לרוחב">⤢</button></span>
       <span class="spacer"></span>
       <span class="hint" id="fitInfo"></span>
@@ -747,7 +747,7 @@ function renderForm() {
   </section>`;
   h += closed ? `<div class="lock-banner">🔒 הדוח של ${esc(D.month)} סגור והופץ, ולכן אי אפשר לערוך אותו. כדי לשנות משהו לוחצים "פתיחה מחדש לעריכה" למעלה.</div>` : '';
   h += `<fieldset class="locked" ${closed ? 'disabled' : ''}>`;
-  h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד: עד 5). ${canAll() ? 'לכל תמונה בוחרים: למעלה בכותרת (עד 2, בלי כיתוב), בסוף הדוח, או לא להציג' : 'רמ"ח בוחר איפה כל תמונה מופיעה'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
+  h += `<section class="card" data-scope="img"><h2>תמונות <span class="hint">תמונה שמעלים מופיעה עם הכיתוב שלה בסוף הדוח של החודש (בעמוד אחד ולרוחב: עד 5). ${canAll() ? 'לכל תמונה בוחרים: למעלה בכותרת (עד 2, בלי כיתוב), בסוף הדוח, או לא להציג' : 'רמ"ח בוחר איפה כל תמונה מופיעה'}${cloud.on ? ' · התמונות משותפות לכל העורכים' : ''}</span></h2>
     <div class="imgs">${Object.keys(imgs).filter(k => showOldImgs || isOwnImg(k)).map(k => { const i = D.heroImages.indexOf(k); return `<div class="img ${i >= 0 ? 'on' : ''} ${placeOf(k) === 'off' ? 'off' : ''}">
       ${i >= 0 ? `<span class="badge">${i + 1}</span>` : ''}${canRemoveImg(k) ? `<button class="rm" title="הסרת התמונה" data-rmimg="${esc(k)}">✕</button><button class="rm ed" title="עריכת הכיתוב" data-edimg="${esc(k)}">✏️</button>` : ''}
       <img src="${imgs[k]}"><div class="cap">${esc(metaOf(k).caption || k.replace(/^images\//, ''))}${metaOf(k).month && metaOf(k).month !== D.month ? ` · ${esc(metaOf(k).month)}` : ''}${cloudImgs[k] && cloudImgs[k].by ? `<br><small>${esc(nameOf(cloudImgs[k]))}</small>` : ''}</div>
@@ -951,21 +951,22 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !e.target.closest('#pvWrap')) e.preventDefault(); }, { passive: false });
 zoomGestures(wrap, x => x, y => y);
 // inside the iframe, positions are relative to the scaled frame
-const pvScale = () => pv.getBoundingClientRect().width / 860;
+const pvW = () => view === 'wide' ? 1190 : 860; // the frame is a little wider than the page
+const pvScale = () => pv.getBoundingClientRect().width / pvW();
 function fitPreview() {
   if (wrap.clientWidth < 50) return; // preview hidden (phone, edit tab)
-  const s = Math.min(1, (wrap.clientWidth - 8) / 860) * zoom;
+  const s = Math.min(1, (wrap.clientWidth - 8) / pvW()) * zoom;
   $('#zVal').textContent = Math.round(zoom * 100) + '%';
-  pv.style.transform = `scale(${s})`;
+  pv.style.width = pvW() + 'px'; pv.style.transform = `scale(${s})`;
   let h = 1200; try { h = pv.contentDocument.documentElement.scrollHeight; } catch (e) {}
   pv.style.height = h + 'px';
   let filler = wrap.querySelector('.filler'); if (!filler) { filler = document.createElement('div'); filler.className = 'filler'; wrap.appendChild(filler); }
-  filler.style.height = h * s + 'px'; filler.style.width = Math.max(0, 860 * s) + 'px';
+  filler.style.height = h * s + 'px'; filler.style.width = Math.max(0, pvW() * s) + 'px';
 }
 function showFit() {
   if (view === 'two') return;
   let f = null; try { f = pv.contentWindow.__fitted; } catch (e) {}
-  $('#fitInfo').textContent = f ? (f < (view === 'matrix' ? 9.45 : 10.95) ? `הטקסט הוקטן ל-${f.toFixed(1)}pt כדי להיכנס בעמוד` : 'הכול נכנס בגודל מלא') : '';
+  $('#fitInfo').textContent = f ? (f < ({ matrix: 9.45, wide: 10.45 }[view] || 10.95) ? `הטקסט הוקטן ל-${f.toFixed(1)}pt כדי להיכנס בעמוד` : 'הכול נכנס בגודל מלא') : '';
 }
 window.addEventListener('resize', fitPreview);
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
@@ -973,13 +974,14 @@ document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
 });
 
 // ---------- print / save as PDF ----------
+const VIEW_SUFFIX = { one: ' - עמוד אחד', matrix: ' - מטריצה', wide: ' - לרוחב' };
 const safeName = s => String(s || '').replace(/"/g, '״').replace(/[\\/:*?<>|]+/g, '-').trim();
 function doPrint() {
   printHelp.open && printHelp.close();
   if ($('#noHelp').checked) try { store.set(LS_HELP, '1'); } catch (e) {}
   if (renderTimer) { renderPreview(); setTimeout(doPrint, 800); return; }
   const oldTitle = document.title;
-  const name = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : view === 'matrix' ? ' - מטריצה' : ''}`);
+  const name = safeName(`סיכום חודשי ${D.department} ${D.month}${VIEW_SUFFIX[view] || ''}`);
   document.title = name; try { pv.contentDocument.title = name; } catch (e) {}
   pv.contentWindow.focus(); pv.contentWindow.print();
   setTimeout(() => document.title = oldTitle, 1000);
@@ -988,7 +990,8 @@ $('#printBtn').onclick = () => store.get(LS_HELP) ? doPrint() : printHelp.showMo
 $('#goPrint').onclick = doPrint;
 
 // ---------- direct download as JPG / PDF (all in the browser) ----------
-const MM = 96 / 25.4, PAGE_W = 210 * MM, PAGE_H = 297 * MM, SCALE = 2;
+const MM = 96 / 25.4, A4_W = 210 * MM, A4_H = 297 * MM, SCALE = 2;
+const pageW = () => view === 'wide' ? A4_H : A4_W, pageH = () => view === 'wide' ? A4_W : A4_H; // "wide" is a landscape page
 
 // draw the preview document into a canvas: the browser renders it inside an SVG <foreignObject>
 async function snapshot(noText) {
@@ -998,19 +1001,19 @@ async function snapshot(noText) {
   const clone = doc.documentElement.cloneNode(true);
   clone.querySelectorAll('script, .pb-marker').forEach(s => s.remove());
   const fix = doc.createElement('style');
-  fix.textContent = `html,body{margin:0!important;padding:0!important;background:#fff!important;width:${PAGE_W}px}
+  fix.textContent = `html,body{margin:0!important;padding:0!important;background:#fff!important;width:${pageW()}px}
     #root{margin:0!important;box-shadow:none!important;padding-bottom:0!important}`
     + (noText ? `#root *{-webkit-text-fill-color:transparent!important;text-shadow:none!important} #root *::before,#root *::after{-webkit-text-fill-color:currentColor!important}` : '');
   clone.querySelector('head').appendChild(fix);
-  const h = Math.ceil(view !== 'two' ? PAGE_H : sheet.offsetHeight - 14 * MM);
+  const h = Math.ceil(view !== 'two' ? pageH() : sheet.offsetHeight - 14 * MM);
   const xhtml = new XMLSerializer().serializeToString(clone);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${PAGE_W}" height="${h}"><foreignObject x="0" y="0" width="100%" height="100%">${xhtml}</foreignObject></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${pageW()}" height="${h}"><foreignObject x="0" y="0" width="100%" height="100%">${xhtml}</foreignObject></svg>`;
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   await img.decode();
   await new Promise(r => setTimeout(r, 150)); // let embedded images/fonts settle
   const c = document.createElement('canvas');
-  c.width = Math.round(PAGE_W * SCALE); c.height = Math.round(h * SCALE);
+  c.width = Math.round(pageW() * SCALE); c.height = Math.round(h * SCALE);
   const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(img, 0, 0, c.width, c.height);
   // block positions, so the two-page version is cut between sections, never through a card
@@ -1028,7 +1031,7 @@ function pageCuts(h, blocks) {
   const pages = [];
   let y = 0;
   while (y < h - 2) {
-    const first = !pages.length, room = PAGE_H - (first ? 0 : 12 * MM) - 14 * MM;
+    const first = !pages.length, room = pageH() - (first ? 0 : 12 * MM) - 14 * MM;
     let cut = y + room;
     if (cut < h) {
       const fits = blocks.filter(b => b.t >= y - 1 && b.b <= y + room);
@@ -1044,12 +1047,12 @@ function paginate({ canvas, h, blocks }) {
   if (view !== 'two') return [canvas];
   const pages = pageCuts(h, blocks);
   return pages.map((p, i) => {
-    const c = document.createElement('canvas'); c.width = Math.round(PAGE_W * SCALE); c.height = Math.round(PAGE_H * SCALE);
+    const c = document.createElement('canvas'); c.width = Math.round(pageW() * SCALE); c.height = Math.round(pageH() * SCALE);
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     const dy = p.first ? 0 : 12 * MM, sh = (p.cut - p.y) * SCALE;
     ctx.drawImage(canvas, 0, p.y * SCALE, c.width, sh, 0, dy * SCALE, c.width, sh);
     ctx.fillStyle = '#8A94A3'; ctx.font = `${8 * SCALE}px Arial`; ctx.textAlign = 'center'; ctx.direction = 'ltr';
-    ctx.fillText(`${i + 1} / ${pages.length}`, c.width / 2, (PAGE_H - 7 * MM) * SCALE);
+    ctx.fillText(`${i + 1} / ${pages.length}`, c.width / 2, (pageH() - 7 * MM) * SCALE);
     return c;
   });
 }
@@ -1061,7 +1064,7 @@ function buildPdf(canvases) {
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
-  const n = canvases.length, W = 595.28, H = 841.89;
+  const n = canvases.length, W = pageW() * 0.75, H = pageH() * 0.75;
   put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
   obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2, () => put(`<< /Type /Pages /Count ${n} /Kids [${canvases.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`));
@@ -1153,8 +1156,8 @@ async function buildTextPdf(snap) {
     }
     return k;
   };
-  const pages = view !== 'two' ? [{ y: 0, cut: PAGE_H, first: true }] : pageCuts(snap.h, snap.blocks);
-  const imgs = paginate(snap), PT = 0.75, W = PAGE_W * PT, H = PAGE_H * PT;
+  const pages = view !== 'two' ? [{ y: 0, cut: pageH(), first: true }] : pageCuts(snap.h, snap.blocks);
+  const imgs = paginate(snap), PT = 0.75, W = pageW() * PT, H = pageH() * PT;
   const pdfPages = [];
   for (const c of imgs) {
     const p = pdf.addPage([W, H]);
@@ -1185,7 +1188,7 @@ function download(blob, name) {
 }
 async function buildFiles(kind) {
   if (renderTimer) { renderPreview(); await new Promise(r => setTimeout(r, 900)); }
-  const base = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : view === 'matrix' ? ' - מטריצה' : ''}`);
+  const base = safeName(`סיכום חודשי ${D.department} ${D.month}${VIEW_SUFFIX[view] || ''}`);
   if (kind === 'pdf') return [{ blob: await makePdf(), name: base + '.pdf' }];
   const pages = paginate(await snapshot());
   const out = [];
@@ -1196,7 +1199,7 @@ async function exportAs(kind, btn) {
   const old = btn.textContent; btn.disabled = true; btn.textContent = 'מכין…';
   try {
     if (renderTimer) { renderPreview(); await new Promise(r => setTimeout(r, 900)); }
-    const base = safeName(`סיכום חודשי ${D.department} ${D.month}${view === 'one' ? ' - עמוד אחד' : view === 'matrix' ? ' - מטריצה' : ''}`);
+    const base = safeName(`סיכום חודשי ${D.department} ${D.month}${VIEW_SUFFIX[view] || ''}`);
     if (kind === 'pdf') { const b = await makePdf(); download(b, base + '.pdf'); if (!b.picture) toast('✓ PDF ירד לתיקיית ההורדות'); return; }
     const pages = paginate(await snapshot());
     for (let i = 0; i < pages.length; i++) {
