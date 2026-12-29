@@ -138,6 +138,12 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 .land .bot .gallery figcaption { font-size: 7.5pt; padding: .7mm 1.5mm; }
 .land .bot .evs { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm; flex: 1; min-width: 0; }
 .land .bot.solo .evs { grid-template-columns: repeat(4, 1fr); }
+/* four or five photos: the dates get a narrower box, with their title above them */
+.land .bot.many .gallery { flex: 2 1 0; gap: 2mm; }
+.land .bot.many .gallery figcaption { font-size: 7pt; line-height: 1.2; padding: .6mm 1mm; }
+.land .bot.many:not(.solo) .events { flex-direction: column; gap: 1mm !important; padding: 1.4mm 2mm; }
+.land .bot.many:not(.solo) .evs { gap: 1.2mm; }
+.land .bot.many:not(.solo) .ev { padding: .4mm 1.4mm; gap: 1.4mm; font-size: .84em; line-height: 1.12; }
 .land .foot { margin: 2mm 9mm 3.5mm; padding-top: 1.2mm; }
 </style>
 <script src="content.js"></script>
@@ -218,11 +224,11 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
     `<div class="next" style="--c:${b.color}"><u>בחודש הבא</u>${(b.next || []).map(x => `<div>${esc(x)}</div>`).join('')}</div>`).join('')}
   </div>`;
 
-  h += `<div class="bot ${(D.upcoming || []).length && (D.gallery || []).length ? '' : 'solo'}">`;
+  h += `<div class="bot ${(D.upcoming || []).length && (D.gallery || []).length ? '' : 'solo'} ${(D.gallery || []).length > 3 ? 'many' : ''}">`;
   if (D.upcoming && D.upcoming.length)
     h += `<div class="events"><div class="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>במבט קדימה</div><div class="evs">${D.upcoming.slice(0, 4).map(e => `<div class="ev"><span class="d">${esc(e.date)}</span><span>${esc(e.text)}</span></div>`).join('')}</div></div>`;
 
-  const G = (D.gallery || []).slice(0, 3);
+  const G = (D.gallery || []).slice(0, LAND ? 5 : 3);
   if (G.length) h += `<div class="gallery" style="--n:${G.length}">${G.map(g => `<figure><img src="${g.src}" alt="">${g.caption ? `<figcaption>${esc(g.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
 
   h += `</div></main><div class="foot"><span>${esc(D.footer)}</span><span><b>${esc(D.department)}</b> · ${esc(D.month)}</span></div>`;
