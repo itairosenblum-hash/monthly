@@ -134,7 +134,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
     star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   };
   // branch logos (images/): shown instead of the branch symbol when the branch has one
-  const LOGO = b => { const n = String(b.name); return /לוגיסטיקה/.test(n) ? 'images/logo-logistics.webp' : /הספקה/.test(n) ? 'images/logo-supply.webp' : /כשירות/.test(n) ? 'images/logo-readiness.webp' : ''; };
+  const LOGO = b => { const n = String(b.name); return /לוגיסטיקה/.test(n) ? 'images/logo-logistics.webp' : /הספקה/.test(n) ? 'images/logo-supply.webp' : /כשירות/.test(n) ? 'images/logo-readiness.webp' : /איכות/.test(n) ? 'images/logo-quality.webp' : ''; };
   const NAMES = D.symbolNames || {};
   const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[k] || I.star}</svg>`;
   const sym = k => `<span class="sym">${svg(k)}</span>`;

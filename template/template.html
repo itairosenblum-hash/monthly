@@ -172,7 +172,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .62em; wi
   const pattern = `<svg class="pattern" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 14h28" stroke="#fff" stroke-width="1"/><circle cx="14" cy="14" r="2" fill="#fff"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>`;
 
   // branch logos (images/): shown instead of the branch symbol when the branch has one
-  const LOGO = b => { const n = String(b.name); return /לוגיסטיקה/.test(n) ? 'images/logo-logistics.webp' : /הספקה/.test(n) ? 'images/logo-supply.webp' : /כשירות/.test(n) ? 'images/logo-readiness.webp' : ''; };
+  const LOGO = b => { const n = String(b.name); return /לוגיסטיקה/.test(n) ? 'images/logo-logistics.webp' : /הספקה/.test(n) ? 'images/logo-supply.webp' : /כשירות/.test(n) ? 'images/logo-readiness.webp' : /איכות/.test(n) ? 'images/logo-quality.webp' : ''; };
   const IMGS = D.heroImages || [];
   const HERO = IMGS.length ? `<div class="panels n${IMGS.length}">${IMGS.map((u,i) => `<div class="panel p${i}" style="background-image:url('${u}')"></div>`).join('')}</div><div class="panels-glow"></div>` : (window.MAST_SVG || pattern);
   let h = '';

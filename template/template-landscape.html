@@ -126,7 +126,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
       if (D.branches.length > 1 && D.branches.every((_, i) => w.includes(i))) return '<span class="all">מאמץ כלל מחלקתי</span>';
       return w.map(i => `<span style="--c:${D.branches[i].color}">${esc(String(D.branches[i].name).replace(/^ענף /, ''))}</span>`).join(''); };
   // branch logos (images/): shown instead of the branch symbol when the branch has one
-  const LOGO = b => { const n = String(b.name); return /לוגיסטיקה/.test(n) ? 'images/logo-logistics.webp' : /הספקה/.test(n) ? 'images/logo-supply.webp' : /כשירות/.test(n) ? 'images/logo-readiness.webp' : ''; };
+  const LOGO = b => { const n = String(b.name); return /לוגיסטיקה/.test(n) ? 'images/logo-logistics.webp' : /הספקה/.test(n) ? 'images/logo-supply.webp' : /כשירות/.test(n) ? 'images/logo-readiness.webp' : /איכות/.test(n) ? 'images/logo-quality.webp' : ''; };
   const B = D.branches, IMGS = (D.heroImages || []).slice(0, 2);
   const has = x => String(x ?? '').trim() !== '';
 
