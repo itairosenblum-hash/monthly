@@ -894,6 +894,7 @@ function buildDoc(mode) {
   return ASSETS.templates[mode]
     .replace(/url\(fonts\/heebo-hebrew\.woff2\)/g, `url(${ASSETS.fonts.hebrew})`)
     .replace(/url\(fonts\/heebo-latin\.woff2\)/g, `url(${ASSETS.fonts.latin})`)
+    .replaceAll('images/emblem.webp', ASSETS.emblem)
     .replace('<script src="content.js"><'+'/script>', () => `<script>window.DATA = ${json};<\/script>`)
     .replace('<script src="masthead.js"><'+'/script>', '');
 }

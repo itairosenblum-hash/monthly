@@ -17,7 +17,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 .page { width: 297mm; height: 210mm; overflow: hidden; background: #fff; display: flex; flex-direction: column; font-size: 10.5pt; line-height: 1.38; }
 
 .mast { position: relative; flex: none; height: 27mm; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, #1F3F66 0%, #0B1B33 60%, #081428 100%); color: #fff; }
-.mast .t { position: absolute; right: 9mm; top: 0; bottom: 1mm; display: flex; flex-direction: column; justify-content: center; }
+.mast .t { position: absolute; right: 34mm; top: 0; bottom: 1mm; display: flex; flex-direction: column; justify-content: center; }
 .mast h1 { margin: 0; font-size: 25pt; font-weight: 900; line-height: 1.1; white-space: nowrap; }
 .mast h1 span { color: var(--gold); }
 .mast .m { font-size: 14pt; font-weight: 300; line-height: 1.25; }
@@ -87,6 +87,8 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 
 .foot { flex: none; margin: 3mm 9mm 4mm; padding-top: 1.4mm; border-top: 1.5px solid var(--navy); display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--muted); }
 .foot b { color: var(--navy); }
+/* the department's emblem, right of the title */
+.mast .emblem { position: absolute; z-index: 1; right: 9mm; top: 2.75mm; width: 21mm; height: 21mm; }
 </style>
 <script src="content.js"></script>
 <script src="masthead.js"></script>
@@ -126,6 +128,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
   let h = `<header class="mast">
     ${IMGS.length ? `<div class="panels n${IMGS.length}">${IMGS.map((u, i) => `<div class="panel p${i}" style="background-image:url('${u}')"></div>`).join('')}</div>` : ''}
     ${D.sample ? '<div class="sample-badge">דוגמה – תוכן להמחשה בלבד</div>' : ''}
+    <img class="emblem" src="images/emblem.webp" alt="">
     <div class="t"><h1>סיכום חודשי <span>${esc(D.department)}</span></h1><div class="m">${esc(D.month)}</div></div>
   </header>
   <div class="bar">${B.map(b => `<i style="background:${b.color}"></i>`).join('')}</div>

@@ -120,6 +120,10 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
 .events .h svg { width: 1.2em; height: 1.2em; color: var(--gold); }
 .events .ev { background: #fff; border: 0 !important; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
 .events .ev .d { background: var(--gold) !important; color: var(--navy) !important; }
+/* the department's emblem, right of the title */
+.mast .emblem { position: absolute; z-index: 1; right: 12mm; top: 7mm; width: 25mm; height: 25mm; }
+.mast-row { padding-right: 29mm; }
+.mast .panels, .mast .panels-glow { width: 52%; }
 </style>
 <script src="content.js"></script>
 <script src="masthead.js"></script>
@@ -145,6 +149,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
   const HERO = IMGS.length ? `<div class="panels n${IMGS.length}">${IMGS.map((u,i) => `<div class="panel p${i}" style="background-image:url('${u}')"></div>`).join('')}</div><div class="panels-glow"></div>` : (window.MAST_SVG || pattern);
   let h = `<header class="mast">${HERO}
     ${D.sample ? '<div class="sample-badge">דוגמה – תוכן להמחשה בלבד</div>' : ''}
+    <img class="emblem" src="images/emblem.webp" alt="">
     <div class="mast-row">
       <h1>סיכום חודשי<br><span class="dept">${esc(D.department)}</span></h1>
       <div class="meta"><div class="month">${esc(D.month)}</div></div>
