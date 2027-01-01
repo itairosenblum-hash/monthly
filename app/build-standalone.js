@@ -11,7 +11,7 @@ for (const f of ['saar6.jpg', 'submarine.jpg']) images['images/' + f] = b64(T('i
 const emblem = b64(T('images/emblem.webp'), 'image/webp'); // the department's emblem, in the header of every version
 // branch logos: not in the photo picker; the editor puts them into the templates in place of their paths
 const logos = {};
-for (const f of ['logo-logistics.webp', 'logo-supply.webp', 'logo-readiness.webp', 'logo-quality.webp', 'logo-planning.webp']) logos['images/' + f] = b64(T('images/' + f), 'image/webp');
+for (const f of ['logo-logistics.webp', 'logo-supply.webp', 'logo-readiness.webp', 'logo-quality.webp', 'logo-planning.webp', 'logo-command.webp']) logos['images/' + f] = b64(T('images/' + f), 'image/webp');
 
 // page numbers for the two-page version (browser print has no footer template)
 const pageNums = '@page { @bottom-center { content: counter(pages) " / " counter(page); font-family: Arial; font-size: 8px; color: #8A94A3; } }\n</style>';

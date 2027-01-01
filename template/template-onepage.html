@@ -127,6 +127,9 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
 /* a branch logo in place of the symbol */
 .b-head .b-icon.logo { width: 9.6mm; height: 9.6mm; margin: -1.1mm -.6mm -1.1mm 0; background: #fff; box-shadow: 0 0 0 .3mm #fff; }
 .b-head .b-icon.logo img { width: 100%; height: 100%; display: block; }
+/* a logo that is not round: its own outline, no white disc */
+.b-head .b-icon.shield { position: relative; background: none; box-shadow: none; border-radius: 0; }
+.b-head .b-icon.shield img { position: absolute; inset: 0; object-fit: contain; }
 </style>
 <script src="content.js"></script>
 <script src="masthead.js"></script>
@@ -149,7 +152,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
   const pattern = `<svg class="pattern" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="p" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><path d="M0 14h28" stroke="#fff"/><circle cx="14" cy="14" r="2" fill="#fff"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/></svg>`;
 
   // branch logos (images/): shown instead of the branch symbol when the branch has one
-  const LOGO = b => { const n = String(b.name); return /לוגיסטיקה/.test(n) ? 'images/logo-logistics.webp' : /הספקה/.test(n) ? 'images/logo-supply.webp' : /כשירות/.test(n) ? 'images/logo-readiness.webp' : /איכות/.test(n) ? 'images/logo-quality.webp' : /תכנון/.test(n) ? 'images/logo-planning.webp' : ''; };
+  const LOGO = b => { const n = String(b.name); return /לוגיסטיקה/.test(n) ? 'images/logo-logistics.webp' : /הספקה/.test(n) ? 'images/logo-supply.webp' : /כשירות/.test(n) ? 'images/logo-readiness.webp' : /איכות/.test(n) ? 'images/logo-quality.webp' : /תכנון/.test(n) ? 'images/logo-planning.webp' : /ימ["״']*מ/.test(n) ? 'images/logo-command.webp' : ''; };
   const IMGS = D.heroImages || [];
   const HERO = IMGS.length ? `<div class="panels n${IMGS.length}">${IMGS.map((u,i) => `<div class="panel p${i}" style="background-image:url('${u}')"></div>`).join('')}</div><div class="panels-glow"></div>` : (window.MAST_SVG || pattern);
   let h = `<header class="mast">${HERO}
@@ -168,7 +171,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
   const card = b => `
     <article class="branch" style="--c:${b.color}">
       <div class="b-head">
-        <div class="b-icon ${LOGO(b) ? 'logo' : ''}">${LOGO(b) ? `<img src="${LOGO(b)}" alt="">` : icon(b.icon)}</div>
+        <div class="b-icon ${LOGO(b) ? 'logo' : ''} ${/ימ["״']*מ/.test(b.name) ? 'shield' : ''}">${LOGO(b) ? `<img src="${LOGO(b)}" alt="">` : icon(b.icon)}</div>
         <div class="b-name">${esc(b.name)}</div>
       </div>
       <div class="b-main">
