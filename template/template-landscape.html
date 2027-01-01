@@ -92,9 +92,6 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
 /* a branch logo in place of the symbol */
 .b-head .bi.logo { width: 12.5mm; height: 12.5mm; margin: 0; background: #fff; box-shadow: 0 0 0 .3mm #fff; }
 .b-head .bi.logo img { width: 100%; height: 100%; display: block; }
-/* a logo that is not round: its own outline, no white disc */
-.b-head .bi.shield { position: relative; background: none; box-shadow: none; border-radius: 0; }
-.b-head .bi.shield img { position: absolute; inset: 0; object-fit: contain; }
 </style>
 <script src="content.js"></script>
 <script src="masthead.js"></script>
@@ -149,7 +146,7 @@ body { font-family: 'Heebo', Arial, sans-serif; color: var(--ink); -webkit-print
     + (E.length ? `<div class="sec e">מאמצים מרכזיים</div>${E.map(e => `<div class="eff"><span class="sym">${svg(e.sym || 'star')}</span><div>${has(e.title) ? `<h4>${esc(e.title)}</h4>` : ''}${has(e.text) ? `<p>${esc(e.text)}</p>` : ''}${whoTags(e) ? `<div class="who">${whoTags(e)}</div>` : ''}</div></div>`).join('')}` : '');
 
   // middle: the branches
-  const mid = B.map(b => `<article class="branch" style="--c:${b.color}"><div class="b-head"><span class="bi ${LOGO(b) ? 'logo' : ''} ${/ימ["״']*מ/.test(b.name) ? 'shield' : ''}">${LOGO(b) ? `<img src="${LOGO(b)}" alt="">` : svg(b.icon)}</span>${esc(b.name)}</div>
+  const mid = B.map(b => `<article class="branch" style="--c:${b.color}"><div class="b-head"><span class="bi ${LOGO(b) ? 'logo' : ''}">${LOGO(b) ? `<img src="${LOGO(b)}" alt="">` : svg(b.icon)}</span>${esc(b.name)}</div>
     <ul class="points">${(b.points || []).filter(has).map(p => `<li>${esc(p)}</li>`).join('')}</ul></article>`).join('');
 
   // left: photos (up to 5; an odd first photo is a wide one), and next month: dates, then each branch's topics

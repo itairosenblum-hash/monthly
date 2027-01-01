@@ -127,9 +127,6 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
 /* a branch logo in place of the symbol */
 .b-head .b-icon.logo { width: 9.6mm; height: 9.6mm; margin: -1.1mm -.6mm -1.1mm 0; background: #fff; box-shadow: 0 0 0 .3mm #fff; }
 .b-head .b-icon.logo img { width: 100%; height: 100%; display: block; }
-/* a logo that is not round: its own outline, no white disc */
-.b-head .b-icon.shield { position: relative; background: none; box-shadow: none; border-radius: 0; }
-.b-head .b-icon.shield img { position: absolute; inset: 0; object-fit: contain; }
 </style>
 <script src="content.js"></script>
 <script src="masthead.js"></script>
@@ -171,7 +168,7 @@ ul.points li::before { content: ""; position: absolute; right: 0; top: .6em; wid
   const card = b => `
     <article class="branch" style="--c:${b.color}">
       <div class="b-head">
-        <div class="b-icon ${LOGO(b) ? 'logo' : ''} ${/ימ["״']*מ/.test(b.name) ? 'shield' : ''}">${LOGO(b) ? `<img src="${LOGO(b)}" alt="">` : icon(b.icon)}</div>
+        <div class="b-icon ${LOGO(b) ? 'logo' : ''}">${LOGO(b) ? `<img src="${LOGO(b)}" alt="">` : icon(b.icon)}</div>
         <div class="b-name">${esc(b.name)}</div>
       </div>
       <div class="b-main">
